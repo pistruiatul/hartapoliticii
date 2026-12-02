@@ -53,7 +53,7 @@ $followPeopleHashById = array();
   <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
 
   <link rel="stylesheet" href="styles.css?v=<?php echo md5_file('styles.css');?>" />
-  <link rel="stylesheet" href="css/ui-lightness/jquery-ui-1.8.24.custom.css?v=<?php echo md5_file('jquery-ui-1.8.24.custom.css');?>" />
+  <link rel="stylesheet" href="css/ui-lightness/jquery-ui-1.8.24.custom.css?v=<?php echo md5_file('css/ui-lightness/jquery-ui-1.8.24.custom.css');?>" />
   <script src="js/swfobject/swfobject.js" type="text/javascript"></script>
 
   <!-- Load jQuery -->

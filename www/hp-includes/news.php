@@ -199,6 +199,10 @@ function decorateListWithExtraInfo($list, $year, $mod, $table, $field) {
  * @return Array The list with the modified stuff.
  */
 function extractExtraInfo($ids, $year, $mod, $table, $field) {
+  // "IN ()" is a syntax error, so bail out early when there's nobody to look up.
+  if (count($ids) == 0) {
+    return array();
+  }
   $set = implode(",", $ids);
   $sql = "
     SELECT e.idperson, e.{$field}

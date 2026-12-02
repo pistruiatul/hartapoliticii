@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Import a SQL dump into the local `hartapoliticii` database and point
+# WordPress at http://localhost:8080.
+#
+# Usage: bin/db-import <dump.sql | dump.sql.gz>
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+file="${1:?usage: bin/db-import <dump.sql|dump.sql.gz>}"
+[[ -f "$file" ]] || { echo "no such file: $file" >&2; exit 1; }
+
+mysql=(docker compose exec -T db mariadb -uroot -proot hartapoliticii)
+
+echo "Importing $file ..."
+if [[ "$file" == *.gz ]]; then
+  gunzip -c "$file" | "${mysql[@]}"
+else
+  "${mysql[@]}" < "$file"
+fi
+
+echo "Pointing WordPress siteurl/home at http://localhost:8080 ..."
+"${mysql[@]}" -e "UPDATE wp_options SET option_value='http://localhost:8080'
+                  WHERE option_name IN ('siteurl','home');" \
+  || echo "(no wp_options table, skipping)"
+
+echo "Done. Tables:"
+"${mysql[@]}" -N -e "SELECT COUNT(*) FROM information_schema.tables
+                     WHERE table_schema='hartapoliticii';"

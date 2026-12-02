@@ -22,8 +22,13 @@ tmp
 
 # Ignore smarty cache files
 www/cache/*
+!www/cache/.gitkeep
 
 # Ignore vagrant status file
 .vagrant
 
 
+
+# Local database dumps (real data, never commit)
+db/dumps/*
+!db/dumps/.gitkeep
