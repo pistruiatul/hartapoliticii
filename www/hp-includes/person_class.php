@@ -783,8 +783,22 @@ class Person {
   }
 
 
-  public function getImageUrl() {
+  /**
+   * Returns the 'image' fact, unless it is a local path that doesn't exist on
+   * disk (e.g. a dev checkout without the people photos), in which case it
+   * returns NULL so the caller falls back to a placeholder.
+   */
+  private function getImageFact() {
     $img = $this->getFact('image');
+    if ($img && !preg_match('#^https?://#', $img) && !is_file($img)) {
+      return NULL;
+    }
+    return $img;
+  }
+
+
+  public function getImageUrl() {
+    $img = $this->getImageFact();
     if (is_file("images/people/{$this->id}.jpg")) {
       $fname = "images/people/{$this->id}.jpg";
       $count = 1;
@@ -802,7 +816,7 @@ class Person {
 
 
   public function getMediumImageUrl() {
-    $img = $this->getFact('image');
+    $img = $this->getImageFact();
     if (is_file("images/people_medium/{$this->id}.jpg")) {
       $fname = "images/people_medium/{$this->id}.jpg";
       $count = 1;

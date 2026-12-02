@@ -1,0 +1,35 @@
+# Local development stack. See docs/local-setup.md.
+services:
+  web:
+    build: docker/web
+    ports:
+      - "8080:80"
+    volumes:
+      - ./www:/var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mariadb:10.6
+    # The dumps come from MySQL 5.5: lots of '0000-00-00' dates and MyISAM
+    # tables. An empty sql_mode makes MariaDB as permissive as 5.5 was.
+    command:
+      - --sql-mode=
+      - --character-set-server=utf8
+      - --collation-server=utf8_general_ci
+    environment:
+      MARIADB_ROOT_PASSWORD: root
+      MARIADB_DATABASE: hartapoliticii
+    ports:
+      - "3306:3306"
+    volumes:
+      - dbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  dbdata:

@@ -1,0 +1,99 @@
+# AGENTS.md: Harta Politicii
+
+Harta Politicii ("the politics map", hartapoliticii.ro) is a public database of
+Romanian politicians: their parliamentary activity, votes, party history,
+election results, news mentions and wealth declarations. The site UI and most
+identifiers are in **Romanian**.
+
+The code is a legacy LAMP app, last actively developed 2012–2016.
+
+## Hard constraints
+
+- **PHP 5.6 only.** The app uses the `mysql_*` extension everywhere (100+ files),
+  plus `ereg`/`split`. All of these were removed in PHP 7. Don't use PHP 7+
+  syntax (`??`, scalar type hints, return types, `[]` destructuring, etc.), and
+  don't "modernize" DB calls piecemeal.
+- **The host must be `localhost`.** `www/wp-config.php` and `www/hp-index.php`
+  branch on `$_SERVER['SERVER_NAME'] == 'localhost'`. URLs are built from
+  `HTTP_HOST` (`www/hp-includes/url_functions.php`). The site must live at the
+  web root.
+- **Don't edit vendored code** unless that's the explicit task:
+  WordPress 3.2.1 (`www/wp-*.php`, `www/wp-admin/`, `www/wp-includes/`),
+  Smarty 2.6.26 (`www/smarty/`) and ClickHeat (`www/clickheat/`).
+- **The DB is MySQL 5.5-era**: mostly MyISAM, `utf8`, zero dates. It needs a
+  permissive `sql_mode`.
+- **Never commit secrets or real data.** `www/secret/` (DB credentials) and
+  `db/dumps/` are gitignored.
+
+## Running locally
+
+Everything runs in Docker via Colima: PHP 5.6 + Apache, and MariaDB 10.6.
+See **[docs/local-setup.md](docs/local-setup.md)**. The short version:
+
+```sh
+brew bundle && colima start
+cp www/secret/db_user.php.sample www/secret/db_user.php   # set DB_HOST=db, DB_PASS=root
+docker compose up -d --build
+bin/db-import db/dumps/<dump>.sql
+open http://localhost:8080
+```
+
+`www/` is bind-mounted, so PHP edits show up on reload. There is no build step
+and no test suite.
+
+## Request flow
+
+1. `www/index.php` loads `www/secret/db_user.php`, then either:
+   - hands off to WordPress (the blog: `?cid=16`, `?p=`, `?feed=`),
+   - serves RSS (`?cid=50..100` → `pages/rss/`), or
+   - loads `wp-config.php` (for the logged-in user) and then `hp-index.php`.
+2. `www/hp-index.php` includes `_top.php` (opens the `mysql_connect` link),
+   `functions.php` and `functions_election_stats.php`, renders the header, and
+   then routes on `$_GET['cid']` with a `switch`. For example: `1000` home,
+   `9` person (or `?name=`), `11/12` cdep/senat 2008, `21/22` 2012,
+   `24/25/27` 2016, `23` electoral college, `17` party, `'search'`.
+3. Pages mix inline PHP/SQL with Smarty templates (`new Smarty()` →
+   `www/templates/*.tpl`, compiled into `www/templates_c/`).
+
+## Directory map
+
+| Path | What |
+|---|---|
+| `www/hp-index.php` | Main router (`cid` switch) and page chrome |
+| `www/person.php`, `www/party.php` | Person and party pages |
+| `www/pages/<section>/` | Section pages (one dir per election/legislature: `cdep_2008`, `senat_2016`, `elections_2016`, `home_page`, `misc`, …) |
+| `www/mods/` | Per-person "modules" shown on a person's page, e.g. `cdep_2008_compact.php` / `_expanded.php` |
+| `www/hp-includes/` | Core libraries: `person_class.php`, `people_lib.php`, `party_class.php`, `news.php`, `declarations.php`, `user_utils.php`, … |
+| `www/templates/` | Smarty 2 templates |
+| `www/api/`, `www/hooks/` | AJAX endpoints called from site JS (`hooks/README`: internal, no stability promise) |
+| `www/hp-admin/` | Moderation/admin pages |
+| `www/hp-scripts/` | One-off data import scripts (BEC results, candidates) and their JSON/CSV inputs |
+| `www/wp-content/themes/pistruiatul/` | Custom WordPress theme for the blog |
+| `db/` | Mock dump (`hartapoliticii_mock_data.sql`, 2012), electoral college GeoJSON, polling station CSVs |
+| `tools/` | Shell wrappers for crawlers and prod sync scripts (these refer to old prod hosts) |
+| `java/`, `python/` | Offline crawlers/parsers (cdep.ro, senat.ro, news, BEC) that fill the DB. Not needed to serve the site |
+| `Vagrantfile`, `vagrant-provision.sh` | **Legacy** Ubuntu 10.04 VM setup, superseded by Docker |
+
+## Data
+
+- Use a real production dump when you have one: put it in `db/dumps/`
+  (gitignored) and load it with `bin/db-import`.
+- `db/hartapoliticii_mock_data.sql` is from 2012 and lacks ~25 tables that
+  newer pages query (`results_2012`, `results_2016`, `sectii_vot`, `senators`,
+  `votes`, …). Pages for 2012+ elections will error with it.
+- People photos (`www/images/people*/`) aren't in the repo. The DB `image` facts
+  point at them, and `Person::getImageUrl()` falls back to a placeholder when
+  the file is missing.
+- `bin/db-shell` opens a MariaDB prompt (`-e "..."` works too).
+
+## Conventions
+
+- Match the surrounding style: 2-space indent, procedural PHP, `mysql_query`
+  with `mysql_real_escape_string` for escaping.
+- Much of the existing code interpolates `$_GET` straight into SQL. Don't copy
+  that pattern into new code. Escape or cast inputs.
+- Keep user-facing text in Romanian. Comments and docs are in English.
+
+## More docs
+
+See [docs/](docs/README.md).
