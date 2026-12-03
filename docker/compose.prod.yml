@@ -1,0 +1,109 @@
+# Production Docker Compose stack for Harta Politicii on EC2 (t3a.small).
+# Per-container secret env files are generated on the EC2 host under /run/hartapoliticii/
+# by infra/scripts/fetch-secrets.sh (mode 0600, fetched from AWS Secrets Manager).
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    read_only: true
+    mem_limit: 128m
+    ports:
+      - "443:443"
+    env_file:
+      - /run/hartapoliticii/caddy.env
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - /etc/hartapoliticii/certs:/certs:ro
+    tmpfs:
+      - /tmp:size=16m
+      - /config:size=16m
+      - /data:size=16m
+    networks:
+      - edge
+      - app_internal
+    depends_on:
+      web:
+        condition: service_healthy
+
+  web:
+    image: ${WEB_IMAGE:-hartapoliticii-web:local}
+    restart: unless-stopped
+    read_only: true
+    mem_limit: 512m
+    env_file:
+      - /run/hartapoliticii/web.env
+    environment:
+      HP_READ_ONLY: "1"
+      WP_HOME: "https://hartapoliticii.ro"
+      WP_SITEURL: "https://hartapoliticii.ro"
+    volumes:
+      - /data/images/people:/var/www/html/images/people:ro
+      - /data/images/people_medium:/var/www/html/images/people_medium:ro
+      - /data/images/people_tiny:/var/www/html/images/people_tiny:ro
+    tmpfs:
+      - /var/www/html/cache:size=64m,uid=33,gid=33,mode=0755
+      - /var/www/html/templates_c:size=64m,uid=33,gid=33,mode=0755
+      - /tmp:size=32m
+      - /var/run/apache2:size=8m
+    networks:
+      - app_internal
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "php -d allow_url_fopen=1 -r 'exit(@file_get_contents(\"http://127.0.0.1/health.php\") === \"ok\\n\" ? 0 : 1);'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  db:
+    image: mariadb:10.6
+    restart: unless-stopped
+    mem_limit: 768m
+    command:
+      - --sql-mode=
+      - --character-set-server=utf8
+      - --collation-server=utf8_general_ci
+      - --secure-file-priv=/dev/null
+      - --key-buffer-size=128M
+      - --innodb-buffer-pool-size=256M
+      - --max-connections=30
+      - --skip-name-resolve
+    env_file:
+      - /run/hartapoliticii/db.env
+    volumes:
+      - /data/mysql:/var/lib/mysql
+    networks:
+      - app_internal
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  crawler:
+    profiles:
+      - crawler
+    build:
+      context: ./crawler
+    mem_limit: 512m
+    env_file:
+      - /run/hartapoliticii/crawler.env
+    volumes:
+      - ..:/workspace:ro
+      - /data/images:/data/images:rw
+    networks:
+      - app_internal
+      - edge
+    depends_on:
+      db:
+        condition: service_healthy
+
+networks:
+  # Public/egress bridge network (used only by caddy for port 443 and crawler for outbound HTTP).
+  edge:
+    driver: bridge
+  # Strictly internal network (no default route, zero internet and zero IMDS reachability for web/db).
+  app_internal:
+    driver: bridge
+    internal: true

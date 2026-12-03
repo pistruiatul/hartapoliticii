@@ -1036,7 +1036,7 @@ ec.loadCartoDb = function () {
   var college = $('#cartoDb').data();
   college.type = college.name.charAt(0) === 'S' ? 'senat' : 'deputati';
   var vizIds = {'senat' : '2267', 'deputati': '2266' };
-  var vis = cartodb.createVis('cartoDb', 'http://hartapoliticii.cartodb.com/api/v1/viz/' + vizIds[college.type] + '/viz.json')
+  var vis = cartodb.createVis('cartoDb', 'https://hartapoliticii.cartodb.com/api/v1/viz/' + vizIds[college.type] + '/viz.json')
     .done(function (vis, layers) {
       var sql = new cartodb.SQL({ user: 'hartapoliticii' });
       var query = 'select * from ' + college.type + '_2008 where jud_id = ' + college.county + ' AND col_nr = ' + college.number;

@@ -4,7 +4,7 @@ include_once('hp-includes/rss_class.php');
 include_once('hp-includes/person_class.php');
 include_once('hp-includes/url_functions.php');
 
-$id = $_GET['id'];
+$id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 
 // Given the ID of a person, go through it's history and load all
 // the mods (modules) in the respective directories.

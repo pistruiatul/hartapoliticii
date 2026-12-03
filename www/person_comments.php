@@ -2,14 +2,19 @@
 <link rel="stylesheet" href="styles-comments.css" type="text/css" media="screen" />
 
 <?php
-$postid = checkWordpressPostExistance($person);
-$permaLink = "/?cid=9&id={$person->id}";
+$postid = (int)checkWordpressPostExistance($person);
+$permaLink = "/?cid=9&id=" . (int)$person->id;
+
+if ($postid <= 0) {
+  echo '<p class="nocomments">Comentariile sunt închise.</p>';
+  return;
+}
 
 require_once( dirname(__FILE__) . '/wp-load.php' );
 
 wp(array('p' => $postid, 'name' => $person->name, 's' => '',
          'feed' => "comments-$postid",
-         'cpage' => "1&cid=9&id={$person->id}"));
+         'cpage' => "1&cid=9&id=" . (int)$person->id));
 
 // Do not delete these lines
   if (!empty($_SERVER['SCRIPT_FILENAME']) && 'comments.php' == basename($_SERVER['SCRIPT_FILENAME']))
@@ -42,7 +47,7 @@ wp(array('p' => $postid, 'name' => $person->name, 's' => '',
   </div>
  <?php else : // this is displayed if there are no comments so far ?>
 
-  <?php if ('open' == $post->comment_status) : ?>
+  <?php if ('open' == $post->comment_status && !getenv('HP_READ_ONLY')) : ?>
     <!-- If comments are open, but there are no comments. -->
 
    <?php else : // comments are closed ?>
@@ -53,7 +58,7 @@ wp(array('p' => $postid, 'name' => $person->name, 's' => '',
 <?php endif; ?>
 
 
-<?php if ('open' == $post->comment_status) : ?>
+<?php if ('open' == $post->comment_status && !getenv('HP_READ_ONLY')) : ?>
 
 <div id="respond">
 

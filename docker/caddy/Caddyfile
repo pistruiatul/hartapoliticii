@@ -1,0 +1,105 @@
+{
+  admin off
+  auto_https off
+}
+
+https://origin.hartapoliticii.ro:443 {
+  # Certificates are renewed on the EC2 host via Certbot Route 53 DNS-01 and mounted :ro.
+  tls /certs/origin.crt /certs/origin.key
+
+  # Redact the shared CloudFront origin secret from all access logs.
+  log {
+    output stderr
+    format filter {
+      wrap json
+      fields {
+        request>headers>X-Origin-Secret delete
+      }
+    }
+  }
+
+  # Reject any request that did not come through our CloudFront distribution.
+  @missing_origin_secret {
+    not header X-Origin-Secret {$ORIGIN_SECRET}
+  }
+  respond @missing_origin_secret 403
+
+  # Defense-in-depth: only allow GET and HEAD.
+  @disallowed_method {
+    not method GET HEAD
+  }
+  respond @disallowed_method 405
+
+  # Defense-in-depth: strict path allowlist (mirrors CloudFront Function).
+  @allowed_static {
+    path /css/* /js/* /images/* /i/* /banner/* /styles.css /styles-comments.css /styles_noprint.css /favicon.ico /robots.txt /wp-content/themes/pistruiatul/*
+  }
+  @allowed_api {
+    path /api/search.php /api/get_svs.php /api/compass_vote_details.php
+  }
+  @allowed_html {
+    path / /index.php /eurosim.php
+  }
+
+  handle @allowed_static {
+    reverse_proxy web:80 {
+      header_up Host hartapoliticii.ro
+      header_up X-Forwarded-Proto https
+      header_down -Set-Cookie
+      @ok status 200
+      handle_response @ok {
+        header {
+          -Set-Cookie
+          -Pragma
+          -Expires
+          Cache-Control "public, max-age=2592000"
+          defer
+        }
+        copy_response
+      }
+    }
+  }
+
+  handle @allowed_api {
+    reverse_proxy web:80 {
+      header_up Host hartapoliticii.ro
+      header_up X-Forwarded-Proto https
+      header_down -Set-Cookie
+      @ok status 200
+      handle_response @ok {
+        header {
+          -Set-Cookie
+          -Pragma
+          -Expires
+          Cache-Control "public, max-age=300"
+          defer
+        }
+        copy_response
+      }
+    }
+  }
+
+  handle @allowed_html {
+    reverse_proxy web:80 {
+      header_up Host hartapoliticii.ro
+      header_up X-Forwarded-Proto https
+      header_down -Set-Cookie
+      @ok status 200
+      handle_response @ok {
+        header {
+          -Set-Cookie
+          -Pragma
+          -Expires
+          Cache-Control "public, max-age=21600"
+          defer
+        }
+        copy_response
+      }
+    }
+  }
+
+  # Block everything else (including /health.php, admin paths, and arbitrary PHP files).
+  handle {
+    respond 404
+  }
+}

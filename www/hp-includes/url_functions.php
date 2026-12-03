@@ -5,7 +5,10 @@
  * @return the site URL.
  */
 function getSiteUrl() {
-  return 'http://'.$_SERVER['HTTP_HOST']."/";
+  $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ||
+             (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https');
+  $scheme = $isHttps ? 'https' : 'http';
+  return $scheme . '://' . $_SERVER['HTTP_HOST'] . "/";
 }
 
 /**

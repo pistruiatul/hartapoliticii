@@ -1,0 +1,69 @@
+#!/bin/bash
+# Fetches runtime credentials from AWS Secrets Manager via EC2 IMDSv2 and writes
+# strictly scoped, root-only (0600) per-container env files in /run/hartapoliticii/.
+set -euo pipefail
+
+# shellcheck source=/dev/null
+source /etc/hartapoliticii/host.env
+
+umask 077
+mkdir -p /run/hartapoliticii
+chmod 0700 /run/hartapoliticii
+
+get_secret() {
+  aws secretsmanager get-secret-value \
+    --region "$AWS_REGION" \
+    --secret-id "$1" \
+    --query SecretString \
+    --output text
+}
+
+ORIGIN_SECRET="$(get_secret "$ORIGIN_SECRET_ARN")"
+DB_ROOT_PASS="$(get_secret "$DB_ROOT_SECRET_ARN")"
+DB_WEB_PASS="$(get_secret "$DB_WEB_SECRET_ARN")"
+DB_CRAWLER_PASS="$(get_secret "$DB_CRAWLER_SECRET_ARN")"
+
+# Generate WordPress keys/salts once on the encrypted /data volume (WP logins are disabled).
+if [ ! -f /data/wp-salts.env ]; then
+  {
+    for key in \
+      WP_AUTH_KEY WP_SECURE_AUTH_KEY WP_LOGGED_IN_KEY WP_NONCE_KEY \
+      WP_AUTH_SALT WP_SECURE_AUTH_SALT WP_LOGGED_IN_SALT WP_NONCE_SALT; do
+      printf '%s=%s\n' "$key" "$(openssl rand -hex 32)"
+    done
+  } > /data/wp-salts.env
+  chmod 0600 /data/wp-salts.env
+fi
+
+# 1. Caddy only receives X-Origin-Secret.
+cat <<EOF > /run/hartapoliticii/caddy.env
+ORIGIN_SECRET=${ORIGIN_SECRET}
+EOF
+
+# 2. Web container only receives read-only hp_web creds + WordPress salts.
+{
+  cat <<EOF
+DB_HOST=db
+DB_USER=hp_web
+DB_PASS=${DB_WEB_PASS}
+DB_NAME=hartapoliticii
+EOF
+  cat /data/wp-salts.env
+} > /run/hartapoliticii/web.env
+
+# 3. MariaDB container only receives root password and DB name.
+cat <<EOF > /run/hartapoliticii/db.env
+MARIADB_ROOT_PASSWORD=${DB_ROOT_PASS}
+MARIADB_DATABASE=hartapoliticii
+EOF
+
+# 4. Crawler container only receives RW hp_crawler creds.
+cat <<EOF > /run/hartapoliticii/crawler.env
+DB_HOST=db
+DB_USER=hp_crawler
+DB_PASS=${DB_CRAWLER_PASS}
+DB_NAME=hartapoliticii
+EOF
+
+chmod 0600 /run/hartapoliticii/*.env
+echo "Updated per-container runtime env files in /run/hartapoliticii/."

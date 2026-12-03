@@ -1,0 +1,59 @@
+# Hardened production PHP 5.6 + Apache image.
+# Build from the repository root for linux/amd64 and push to private Amazon ECR:
+#   docker buildx build --platform linux/amd64 -f docker/web/Dockerfile.prod -t <ecr-uri>:<tag> --push .
+# Pinned linux/amd64 digest of php:5.6-apache for reproducible EC2 x86_64 builds.
+FROM php:5.6-apache@sha256:95f5e2cf93f20c1cd5199f9be5e28097c0317086c4f3492bf33a7d0dc4176b94
+
+# Only mysql and mysqli are needed (mbstring and getimagesize() are built into php:5.6-apache,
+# and gd is unused after stripping header-img.php). Uses built-in mysqlnd with zero apt installs.
+RUN docker-php-ext-install -j1 mysql mysqli
+
+COPY docker/web/php.prod.ini /usr/local/etc/php/conf.d/hartapoliticii.ini
+COPY docker/web/apache-prod.conf /etc/apache2/conf-available/hartapoliticii-prod.conf
+
+RUN a2enconf hartapoliticii-prod \
+ && a2enmod rewrite headers
+
+COPY www/ /var/www/html/
+COPY docker/web/db_user.prod.php /var/www/html/secret/db_user.php
+
+# Strip all admin, login, comment, plugin, hook, and write-API attack surface.
+RUN rm -rf \
+      /var/www/html/hp-admin \
+      /var/www/html/hp-scripts \
+      /var/www/html/clickheat \
+      /var/www/html/hooks \
+      /var/www/html/wp-admin \
+      /var/www/html/wp-login.php \
+      /var/www/html/wp-comments-post.php \
+      /var/www/html/xmlrpc.php \
+      /var/www/html/wp-app.php \
+      /var/www/html/wp-mail.php \
+      /var/www/html/wp-cron.php \
+      /var/www/html/wp-trackback.php \
+      /var/www/html/wp-register.php \
+      /var/www/html/wp-pass.php \
+      /var/www/html/wp-links-opml.php \
+      /var/www/html/wp-config-sample.php \
+      /var/www/html/wp-content/plugins \
+      /var/www/html/wp-includes/js/swfupload \
+      /var/www/html/wp-includes/js/tinymce \
+      /var/www/html/wp-content/themes/*/images/header-img.php \
+      /var/www/html/test.html \
+      /var/www/html/www.iml \
+      /var/www/html/banner/*.psd \
+      /var/www/html/banner/*.fla \
+ && find /var/www/html/api -maxdepth 1 -type f -name '*.php' \
+      ! -name 'search.php' \
+      ! -name 'get_svs.php' \
+      ! -name 'compass_vote_details.php' \
+      -delete \
+ && mkdir -p \
+      /var/www/html/cache \
+      /var/www/html/templates_c \
+      /var/www/html/images/people \
+      /var/www/html/images/people_medium \
+      /var/www/html/images/people_tiny \
+ && chown -R www-data:www-data /var/www/html/cache /var/www/html/templates_c
+
+EXPOSE 80

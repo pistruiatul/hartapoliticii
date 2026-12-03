@@ -55,7 +55,7 @@ function codeAddress() {
         title: results[0]['formatted_address'],
         map: map
       });
-      var icon = new google.maps.MarkerImage("http://www.google.com/mapfiles/arrow.png",
+      var icon = new google.maps.MarkerImage("https://www.google.com/mapfiles/arrow.png",
         new google.maps.Size(40, 40),
         new google.maps.Point(0,0),  
         new google.maps.Point(0, 40) 
@@ -80,7 +80,7 @@ function addMarker(pos, markerData) {
     visible: true,
     draggable: true,
     title: markerData['institutie'],
-    icon: 'http://cdn1.iconfinder.com/data/icons/splashyIcons/marker_rounded_red.png',
+    icon: 'https://cdn1.iconfinder.com/data/icons/splashyIcons/marker_rounded_red.png',
     map: map
   });
 
@@ -227,7 +227,7 @@ function get_data() {
 }
 
 function updatePermalink() {
-  var value = 'http://hartapoliticii.ro/?cid=sectii_votare#' +
+  var value = 'https://hartapoliticii.ro/?cid=sectii_votare#' +
       'z=' + map.zoom +
       '&c=' + map.getCenter().lat() + ',' + map.getCenter().lng() +
       '&q=' + $('#q').val();
@@ -365,7 +365,7 @@ function loadScript() {
   */
   script = document.createElement("script");
   script.type = "text/javascript";
-  script.src = "http://maps.googleapis.com/maps/api/js?sensor=false&callback=init&language=ro";
+  script.src = "https://maps.googleapis.com/maps/api/js?sensor=false&callback=init&language=ro";
   document.body.appendChild(script);  
 
 }

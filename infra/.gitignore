@@ -1,0 +1,11 @@
+# CDK build outputs and local account/personal overrides (public repo: never commit!)
+node_modules/
+cdk.out/
+cdk.context.json
+config.local.json
+.env
+.env.*
+*.js.map
+*.d.ts
+*.pem
+*.key

@@ -1,6 +1,6 @@
 <?php
 // If you are accessing this page directly, redirect to the front page
-if (!$DB_USER) header('Location: http://www.hartapoliticii.ro');
+if (!$DB_USER) { header('Location: /'); exit; }
 
 include_once('hp-includes/wiki_edits.php');
 include_once('hp-includes/person_class.php');
@@ -36,7 +36,7 @@ function isExpandedModule($str) {
   return NULL;
 }
 
-$id = $_GET['id'];
+$id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 
 // If the person is specified through a name, just search for it.
 if ($_GET['name']) {
@@ -75,9 +75,9 @@ $title = $person->displayName;
 <head prefix="og: http://ogp.me/ns# fb: http://ogp.me/ns/fb# ro_hartapoliticii: http://ogp.me/ns/fb/ro_hartapoliticii#">
 <meta property="fb:app_id" content="205183855930" />
 <meta property="og:type"   content="ro_hartapoliticii:politician" />
-<meta property="og:url"    content="http://hartapoliticii.ro/?name=<?php echo $person->getNameForUrl(); ?>" />
+<meta property="og:url"    content="https://hartapoliticii.ro/?name=<?php echo $person->getNameForUrl(); ?>" />
 <meta property="og:title"  content="<?php echo $person->displayName ?>" />
-<meta property="og:image"  content="http://hartapoliticii.ro/<?php echo $person->getMediumImageUrl(); ?>" />
+<meta property="og:image"  content="https://hartapoliticii.ro/<?php echo $person->getMediumImageUrl(); ?>" />
 
 <?php
 
@@ -223,7 +223,7 @@ if (!$t->is_cached("person_sidebar_follow_button.tpl", $person->id)) {
   $t->assign('uid', $uid);
   $t->assign('num_supporters', $person->getNumberOfSupporters());
   $t->assign('supported_by_logged_in_user', $person->isSupportedBy($uid));
-  $t->assign('person_url', "http://hartapoliticii.ro/?name=" .
+  $t->assign('person_url', "https://hartapoliticii.ro/?name=" .
       $person->getNameForUrl());
 }
 $t->display("person_sidebar_follow_button.tpl", $person->id);

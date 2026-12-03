@@ -14,6 +14,27 @@
  * @package WordPress
  */
 
+/** WordPress absolute path to the Wordpress directory. */
+if ( !defined('ABSPATH') )
+	define('ABSPATH', dirname(__FILE__) . '/');
+
+require_once(ABSPATH . '/secret/db_user.php');
+
+// Trust TLS termination from Caddy/CloudFront reverse proxy.
+if (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https') {
+	$_SERVER['HTTPS'] = 'on';
+}
+
+if (getenv('WP_HOME')) {
+	define('WP_HOME', getenv('WP_HOME'));
+}
+if (getenv('WP_SITEURL')) {
+	define('WP_SITEURL', getenv('WP_SITEURL'));
+}
+if (getenv('HP_READ_ONLY')) {
+	define('DISABLE_WP_CRON', true);
+}
+
 // ** MySQL settings - You can get this info from your web host ** //
 /** The name of the database for WordPress */
 
@@ -52,10 +73,14 @@ define('DB_COLLATE', '');
  *
  * @since 2.6.0
  */
-define('AUTH_KEY', 'put your unique phrase here');
-define('SECURE_AUTH_KEY', 'put your unique phrase here');
-define('LOGGED_IN_KEY', 'put your unique phrase here');
-define('NONCE_KEY', 'put your unique phrase here');
+define('AUTH_KEY', getenv('WP_AUTH_KEY') ? getenv('WP_AUTH_KEY') : 'put your unique phrase here');
+define('SECURE_AUTH_KEY', getenv('WP_SECURE_AUTH_KEY') ? getenv('WP_SECURE_AUTH_KEY') : 'put your unique phrase here');
+define('LOGGED_IN_KEY', getenv('WP_LOGGED_IN_KEY') ? getenv('WP_LOGGED_IN_KEY') : 'put your unique phrase here');
+define('NONCE_KEY', getenv('WP_NONCE_KEY') ? getenv('WP_NONCE_KEY') : 'put your unique phrase here');
+define('AUTH_SALT', getenv('WP_AUTH_SALT') ? getenv('WP_AUTH_SALT') : 'put your unique phrase here');
+define('SECURE_AUTH_SALT', getenv('WP_SECURE_AUTH_SALT') ? getenv('WP_SECURE_AUTH_SALT') : 'put your unique phrase here');
+define('LOGGED_IN_SALT', getenv('WP_LOGGED_IN_SALT') ? getenv('WP_LOGGED_IN_SALT') : 'put your unique phrase here');
+define('NONCE_SALT', getenv('WP_NONCE_SALT') ? getenv('WP_NONCE_SALT') : 'put your unique phrase here');
 /**#@-*/
 
 /**
@@ -78,13 +103,7 @@ define ('WPLANG', '');
 
 /* That's all, stop editing! Happy blogging. */
 
-/** WordPress absolute path to the Wordpress directory. */
-if ( !defined('ABSPATH') )
-	define('ABSPATH', dirname(__FILE__) . '/');
-
 /** Sets up WordPress vars and included files. */
 require_once(ABSPATH . 'wp-settings.php');
-
-require_once(ABSPATH . '/secret/db_user.php');
 
 ?>

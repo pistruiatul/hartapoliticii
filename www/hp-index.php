@@ -10,16 +10,20 @@ if (!is_user_logged_in() && $_GET['cid'] == 'profile') {
 $uid = is_user_logged_in() ? $current_user->ID : 0;
 
 if ($_GET['cid'] && $_GET['cid'] == 9) {
-  $s = mysql_query("SELECT name FROM people WHERE id = {$_GET['id']}");
-  if ($r = mysql_fetch_array($s)) {
-    $om = str_replace(' ', '+', $r['name']);
+  $personId = isset($_GET['id']) ? (int)$_GET['id'] : 0;
+  if ($personId > 0) {
+    $s = mysql_query("SELECT name FROM people WHERE id = $personId");
+    if ($r = mysql_fetch_array($s)) {
+      $om = str_replace(' ', '+', $r['name']);
 
-    $url = "/?name={$om}";
-    if ($_GET['exp']) {
-      $url .= "&exp=" . $_GET['exp'];
+      $url = "/?name={$om}";
+      if (!empty($_GET['exp'])) {
+        $url .= "&exp=" . urlencode($_GET['exp']);
+      }
+
+      header("Location: " . $url);
+      exit;
     }
-
-    header("Location: " . $url);
   }
 }
 
@@ -57,7 +61,7 @@ $followPeopleHashById = array();
   <script src="js/swfobject/swfobject.js" type="text/javascript"></script>
 
   <!-- Load jQuery -->
-  <script src="http://code.jquery.com/jquery-1.7.1.min.js" type="text/javascript"></script>
+  <script src="https://code.jquery.com/jquery-1.7.1.min.js" type="text/javascript"></script>
   <script src="js/jquery-ui-1.8.24.custom.min.js?v=<?php echo md5_file('js/jquery-ui-1.8.24.custom.min.js');?>" type="text/javascript"></script>
 
   <?php

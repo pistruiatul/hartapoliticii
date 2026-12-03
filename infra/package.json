@@ -1,0 +1,23 @@
+{
+  "name": "hartapoliticii-infra",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AWS CDK v2 infrastructure for Harta Politicii",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "synth": "cdk synth --strict",
+    "diff": "cdk diff",
+    "deploy:dns": "cdk deploy HartaPoliticiiDnsStack",
+    "deploy:all": "cdk deploy --all"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "^2.178.0",
+    "constructs": "^10.4.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "aws-cdk": "2.1149.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3"
+  }
+}
