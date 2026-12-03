@@ -23,6 +23,6 @@ install -m 0600 "${LIVE_DIR}/privkey.pem" "${CERT_DIR}/origin.key"
 
 if [ -f /opt/hartapoliticii/docker/compose.prod.yml ] && \
    docker compose -f /opt/hartapoliticii/docker/compose.prod.yml ps --status running caddy | grep -q caddy; then
-  docker compose -f /opt/hartapoliticii/docker/compose.prod.yml exec -T caddy \
-    caddy reload --config /etc/caddy/Caddyfile
+  # Caddy runs with `admin off`, so restart the container to pick up renewed certs.
+  docker compose -f /opt/hartapoliticii/docker/compose.prod.yml restart caddy
 fi
