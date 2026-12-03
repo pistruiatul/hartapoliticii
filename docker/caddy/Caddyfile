@@ -62,6 +62,7 @@ https://origin.hartapoliticii.ro:443 {
 
   handle @allowed_api {
     reverse_proxy web:80 {
+      method GET
       header_up Host hartapoliticii.ro
       header_up X-Forwarded-Proto https
       header_down -Set-Cookie
@@ -81,6 +82,8 @@ https://origin.hartapoliticii.ro:443 {
 
   handle @allowed_html {
     reverse_proxy web:80 {
+      # Always proxy as GET so HEAD requests never poison Smarty 2.6 disk caches with 0-byte bodies.
+      method GET
       header_up Host hartapoliticii.ro
       header_up X-Forwarded-Proto https
       header_down -Set-Cookie
