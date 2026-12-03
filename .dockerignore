@@ -1,0 +1,33 @@
+# Ignore non-web files and local dev state when building production Docker images.
+.git
+.gitignore
+.idea
+.DS_Store
+.vagrant
+Vagrantfile
+vagrant-provision.sh
+Brewfile
+AGENTS.md
+CLAUDE.md
+README.md
+AUTHORS
+COPYING
+LICENSE
+THANKS
+bin
+db
+docs
+infra
+java
+python
+tools
+
+# Never bake local dev secrets or cached Smarty files (which contain localhost URLs).
+www/secret/db_user.php
+www/cache/*
+!www/cache/.gitkeep
+www/templates_c/*
+!www/templates_c/.gitkeep
+www/images/people
+www/images/people_medium
+www/images/people_tiny

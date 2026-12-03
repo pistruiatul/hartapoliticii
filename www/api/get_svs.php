@@ -89,13 +89,13 @@ function grayOutStuff($description) {
 
 $uid = is_user_logged_in() ? $current_user->ID : 0;
 
-$E = trim(mysql_real_escape_string($_GET['e']));
-$W = trim(mysql_real_escape_string($_GET['w']));
-$N = trim(mysql_real_escape_string($_GET['n']));
-$S = trim(mysql_real_escape_string($_GET['s']));
-$Z = trim(mysql_real_escape_string($_GET['z']));
-$sv = trim(mysql_real_escape_string($_GET['sv']));
-$q = trim(mysql_real_escape_string($_GET['q']));
+$E = isset($_GET['e']) ? (float)$_GET['e'] : 0.0;
+$W = isset($_GET['w']) ? (float)$_GET['w'] : 0.0;
+$N = isset($_GET['n']) ? (float)$_GET['n'] : 0.0;
+$S = isset($_GET['s']) ? (float)$_GET['s'] : 0.0;
+$Z = isset($_GET['z']) ? (int)$_GET['z'] : 0;
+$sv = isset($_GET['sv']) ? trim($_GET['sv']) : '';
+$q = isset($_GET['q']) ? trim(mysql_real_escape_string($_GET['q'])) : '';
 $words = getWordsFromQuery($q);
 
 
@@ -133,15 +133,20 @@ if ($Z > 10 && $E > 0 && $W > 0 && $N > 0 && $S > 0) {
 
 	echo json_encode($output);
 
-} else if (isset($sv)) {
+} else if ($sv !== '') {
 	$data = explode("-", $sv);
-	#echo $data[0];
+	$nr_sv = isset($data[0]) ? (int)$data[0] : 0;
+	$nr_cir = isset($data[1]) ? (int)$data[1] : 0;
+	if ($nr_sv <= 0 || $nr_cir <= 0) {
+		include ('../_bottom.php');
+		exit;
+	}
 
 	$sql = "
 	  SELECT d.artera, v.institutie, v.adresa
 	  FROM sectii_vot_detalii AS d
 	  LEFT JOIN sectii_vot AS v ON v.nr_cir = d.nr_cir AND v.nr_sv = d.nr_sv
-		WHERE d.nr_cir = $data[1] and d.nr_sv = $data[0]
+		WHERE d.nr_cir = $nr_cir and d.nr_sv = $nr_sv
 		ORDER BY d.artera";
 
 	$s = mysql_query($sql);
@@ -160,8 +165,8 @@ if ($Z > 10 && $E > 0 && $W > 0 && $N > 0 && $S > 0) {
     $output .= "<div> " . $description . "</div>";
 
 	}
-	echo "<div class=polling_title code='{$data[0]}-{$data[1]}'>" .
-       "Secția de votare {$data[0]}</div>".
+	echo "<div class=polling_title code='{$nr_sv}-{$nr_cir}'>" .
+       "Secția de votare {$nr_sv}</div>".
        "<div class=institution>{$institution}</div>" .
        "<div class=address>{$address}</div>"
        . $output . "</div>";

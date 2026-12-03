@@ -41,11 +41,18 @@ function getOutputObjectForPerson($person) {
 }
 
 
-$query = trim($_GET['q']);
-if ($query == '') {
+$query = isset($_GET['q']) ? trim($_GET['q']) : '';
+if ($query == '' && isset($_GET['term'])) {
   $query = trim($_GET['term']);
 }
-$limit = (isset($_GET['limit']) ? (int)$_GET['limit'] : null);
+if (strlen($query) < 2) {
+  echo json_encode(array());
+  exit;
+}
+$limit = isset($_GET['limit']) ? (int)$_GET['limit'] : 20;
+if ($limit <= 0 || $limit > 20) {
+  $limit = 20;
+}
 $persons = search($query, isset($_GET['autocomplete']), $limit);
 
 // If I reached this point, I know for sure I either have one
