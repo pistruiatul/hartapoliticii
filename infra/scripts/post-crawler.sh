@@ -21,6 +21,10 @@ DIST_ID="$(aws ssm get-parameter \
   --query Parameter.Value \
   --output text)"
 
+if [ -d /data/smarty-cache ]; then
+  find /data/smarty-cache -mindepth 1 -type f -delete
+fi
+
 aws cloudfront create-invalidation \
   --distribution-id "$DIST_ID" \
   --paths "/*"

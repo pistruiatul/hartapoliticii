@@ -25,7 +25,8 @@ Visitors ──▶ Route 53 (hartapoliticii.ro + www -> 301 to apex)
             ├── AWS WAFv2 Web ACL (us-east-1):
             │     • Rate limit: 200 req/5m on dynamic PHP, 1,500 req/5m overall (static excluded from strict limit)
             │     • AWSManagedRulesAmazonIpReputationList
-            │     • AWSManagedRulesSQLiRuleSet + AWSManagedRulesKnownBadInputsRuleSet (SQLi tested in Count mode first)
+            │     • AWSManagedRulesSQLiRuleSet (Block mode) + AWSManagedRulesKnownBadInputsRuleSet
+            │     • WAF CloudWatch Logs (30d retention, LoggingFilter: DROP ALLOW / KEEP BLOCK+COUNT)
             ├── CloudFront Function (strict path allowlist + URI normalization guard + www->apex 301)
             ├── Response Headers Policy (AWS managed SecurityHeadersPolicy)
             ├── Cache Behaviors: static (30d), read-only /api/* (short TTL), HTML (6h, full query allowlist, 10-30s error TTLs)
@@ -39,12 +40,13 @@ Visitors ──▶ Route 53 (hartapoliticii.ro + www -> 301 to apex)
             Host systemd timers (use IMDSv2 cleanly on host):
               • lego / certbot-dns-route53 -> Let's Encrypt cert for origin.hartapoliticii.ro mounted :ro into Caddy
               • nightly flock-serialized mysqldump (0600 defaults-extra-file) -> encrypted S3 backup bucket
-              • post-crawler S3 photo sync + CloudFront /* invalidation
+              • hourly Smarty 2 cache pruner (`prune-smarty-cache.sh`, deletes expired >25h and 0-byte >5m files)
+              • post-crawler S3 photo sync + Smarty cache clear + CloudFront /* invalidation
             Docker Compose (docker/compose.prod.yml):
               ├── caddy   (stock caddy:2-alpine; checks & redacts X-Origin-Secret; mirrors allowlist;
               │            sets Host: hartapoliticii.ro & X-Forwarded-Proto: https; strips Set-Cookie; sets Cache-Control)
               ├── web     (php:5.6-apache pulled from private ECR; internal:true Docker network = ZERO egress/IMDS;
-              │            read_only:true + 64m tmpfs for cache/templates_c; images/people* :ro; hp_web SELECT-only)
+              │            read_only:true; /var/www/html/cache on EBS /data/smarty-cache; 64m tmpfs for templates_c; images/people* :ro; hp_web SELECT-only)
               ├── db      (mariadb:10.6 on internal network only; sql_mode=""; secure_file_priv=/dev/null; tuned for 2 GB RAM)
               └── crawler (profiles: ["crawler"]; RW hp_crawler creds; isolated from web)
 ```
@@ -63,7 +65,7 @@ This design accounts for an open-source codebase running EOL PHP 5.6, WordPress 
 ### 2. Edge Allowlist, WAF, and Origin Protection
 
 - **Strict path allowlist (not a blacklist):** Enforced identically at three layers (CloudFront Function, Caddy, and Apache). Rejects any non-`GET`/`HEAD` request and any URI containing `//`, `..`, `\`, null bytes, or encoded slashes (`%2f`/`%5c`) to prevent normalization bypasses. Allows only `/`, `/index.php`, `/api/search.php`, `/api/get_svs.php`, `/api/compass_vote_details.php`, `/eurosim.php` (if kept), and static asset prefixes (`/css/`, `/js/`, `/images/`, `/i/`, `/banner/`, `/styles*.css`, `/favicon.ico`, `/wp-content/themes/pistruiatul/`).
-- **WAF anti-bot and SQLi controls:** Uses `AWSManagedRulesAmazonIpReputationList` + rate-based rules (avoiding the ~$10/mo base fee of WAF Bot Control) plus `AWSManagedRulesSQLiRuleSet` and `AWSManagedRulesKnownBadInputsRuleSet`. Rate limiting excludes static extensions (`.css`, `.js`, `.jpg`, `.jpeg`, `.png`, `.gif`, `.ico`) from the strict dynamic cap (200 req / 5 min on dynamic PHP; 1,500 req / 5 min overall) so listing pages with 30+ politician thumbnails don't throttle legitimate users. Roll out managed SQLi rules in `Count` mode first to verify Romanian diacritics and search queries do not trigger false positives.
+- **WAF anti-bot and SQLi controls:** Uses `AWSManagedRulesAmazonIpReputationList` + rate-based rules (avoiding the ~$10/mo base fee of WAF Bot Control) plus `AWSManagedRulesSQLiRuleSet` (enforced in `Block` mode after verifying live probes were genuine `sqlmap` attacks) and `AWSManagedRulesKnownBadInputsRuleSet`. Rate limiting excludes static extensions (`.css`, `.js`, `.jpg`, `.jpeg`, `.png`, `.gif`, `.ico`) from the strict dynamic cap (200 req / 5 min on dynamic PHP; 1,500 req / 5 min overall) so listing pages with 30+ politician thumbnails don't throttle legitimate users. WAF CloudWatch Logs use a `LoggingFilter` (`DefaultBehavior: DROP`, keeping `BLOCK`, `COUNT`, and `EXCLUDED_AS_COUNT`) with 30-day retention so normal `ALLOW` traffic (already logged to S3 by CloudFront) does not push CloudWatch Logs past the 5 GB/mo Free Tier.
 - **Preventing CloudFront bypass:** Because any AWS account can create a CloudFront distribution sharing AWS's managed CloudFront prefix list (`pl-a3a144ca` in `eu-central-1`), Caddy's `X-Origin-Secret` validation is mandatory. Caddy explicitly redacts `request>headers>X-Origin-Secret` from access logs so the shared secret is never written to disk or CloudWatch.
 
 ### 3. Container, Network, and IAM Isolation
@@ -76,7 +78,7 @@ This design accounts for an open-source codebase running EOL PHP 5.6, WordPress 
   - **ECR:** Read-only pull from the app's private ECR repository.
   - **SSM & CloudFront:** `AmazonSSMManagedInstanceCore` plus `cloudfront:CreateInvalidation` scoped strictly to this distribution ARN.
 - **Immutable ECR image:** Build the production PHP 5.6 image locally or in CI from a pinned `linux/amd64` digest of `php:5.6-apache` and push to private ECR (~$0.05/mo). Because `mbstring` and `getimagesize()` are built in and `gd` is unused once `header-img.php` is removed, `Dockerfile.prod` compiles only `mysql` and `mysqli` against built-in `mysqlnd` with zero `apt-get` installs (eliminating `archive.debian.org` supply-chain risk). Add a root `.dockerignore` excluding `www/cache/`, `www/templates_c/`, and `www/secret/db_user.php`.
-- **Read-only web container & bounded Smarty cache:** Run `web` with `read_only: true`, mount `/var/www/html/cache`, `/var/www/html/templates_c`, `/tmp`, and `/var/run/apache2` on size-capped `tmpfs` (64 MB) to prevent unbounded Smarty disk/inode exhaustion DoS, and mount `images/people`, `images/people_medium`, and `images/people_tiny` `:ro` with `php_admin_flag engine off`.
+- **Read-only web container & pruned EBS Smarty cache:** Run `web` with `read_only: true`, mount `/var/www/html/templates_c`, `/tmp`, and `/var/run/apache2` on size-capped `tmpfs`, and bind-mount `/var/www/html/cache` to `/data/smarty-cache` (`33:33`, `0755`) on the 30 GB EBS data volume with an hourly host systemd timer (`prune-smarty-cache.sh`) deleting expired files (>25h, preserving 24h `cache_lifetime = 86400` entries) and any stale 0-byte files (>5m). Earlier testing showed a 64 MB `tmpfs` for `/var/www/html/cache` fills up under crawler traffic (Smarty 2 never evicts old keys), causing `ENOSPC` mid-write truncation of cached templates that CloudFront then caches as `200 OK`. Mount `images/people`, `images/people_medium`, and `images/people_tiny` `:ro` with `php_admin_flag engine off`.
 
 ### 4. Database Isolation and PII Scrubbing
 
@@ -115,7 +117,8 @@ infra/
 │   ├── fetch-secrets.sh           # Pulls Secrets Manager values via IMDSv2 -> per-container 0600 env files in /run/hartapoliticii/
 │   ├── renew-origin-cert.sh       # Host Certbot Route 53 DNS-01 cert renewal -> /etc/hartapoliticii/certs + Caddy reload
 │   ├── backup-db.sh               # Nightly flock-serialized gzipped mysqldump -> encrypted Object-Locked S3
-│   ├── post-crawler.sh            # Host script after crawler runs: syncs images/people* to S3 + CloudFront /* invalidation
+│   ├── prune-smarty-cache.sh      # Hourly cleanup of expired (>25h) and 0-byte (>5m) Smarty cache files in /data/smarty-cache
+│   ├── post-crawler.sh            # Host script after crawler runs: syncs images/people* to S3, clears Smarty cache, invalidates CloudFront /*
 │   ├── init-db-users.sh           # Idempotent hp_web (SELECT-only) + hp_crawler (RW) MariaDB user setup
 │   └── scrub-prod-db.sql          # Post-import PII scrub, wp_options HTTPS URL update, disable WP comments/registration/plugins
 ├── config.example.json            # Committed placeholder config (domain, budget amount, optional email key)
@@ -133,7 +136,7 @@ infra/
 - **`docker/web/apache-prod.conf`:** `ServerTokens Prod`, `ServerSignature Off`, `Options -Indexes`, `mpm_prefork` tuned for 2 GB RAM (`MaxRequestWorkers 15`, `MaxConnectionsPerChild 500`), `php_admin_flag engine off` on `images/`, and HTTP deny rules for `cache/`, `templates_c/`, `templates/`, `smarty/`, `hp-includes/`, `mods/`, `mods_parties/`, `pages/`, and `secret/`.
 - **`docker/caddy/Caddyfile`:** Stock `caddy:2-alpine` config reading mounted TLS certs for `origin.hartapoliticii.ro`, enforcing `X-Origin-Secret` and redacting it from logs, mirroring the `GET`/`HEAD` + path allowlist, setting `Host: hartapoliticii.ro` and `X-Forwarded-Proto: https`, stripping `Set-Cookie`, and emitting `Cache-Control: public, max-age=21600` on `200 OK` HTML.
 - **`docker/crawler/Dockerfile`:** Modern Python 3 + Java runtime shell for newly ported/modernized crawlers (note: legacy scripts in `python/src/` are Python 2 and will need porting as they are revived).
-- **`docker/compose.prod.yml`:** Wires `caddy`, `web` (on `internal: true` network, `read_only: true`, `64m` tmpfs, `:ro` people photo mounts), `db` (tuned `key_buffer_size=128M`, `innodb_buffer_pool_size=256M`, `max_connections=30`, `secure_file_priv=/dev/null`), and `profiles: ["crawler"]`, with explicit memory limits and internal healthchecks.
+- **`docker/compose.prod.yml`:** Wires `caddy`, `web` (on `internal: true` network, `read_only: true`, `/data/smarty-cache:/var/www/html/cache:rw` on EBS, `64m` tmpfs for `templates_c`, `:ro` people photo mounts), `db` (tuned `key_buffer_size=128M`, `innodb_buffer_pool_size=256M`, `max_connections=30`, `secure_file_priv=/dev/null`), and `profiles: ["crawler"]`, with explicit memory limits and internal healthchecks.
 - **Root `.dockerignore`:** Excludes `.git`, `db/`, `infra/`, `docs/`, `www/cache/`, `www/templates_c/`, and `www/secret/db_user.php`.
 
 ### 3. Minimal PHP App Fixes (PHP 5.6 & Local Dev Compatible)
@@ -153,12 +156,13 @@ Check current AWS rates on [EC2 pricing](https://aws.amazon.com/ec2/pricing/), [
 
 | Component | Est. Monthly Cost | Notes |
 |---|---|---|
-| EC2 `t3a.small` (`x86_64`, `standard` CPU credits) | ~$15.75 (or ~$10.50 w/ 1-yr Savings Plan) | Required `x86_64` for `php:5.6-apache` |
-| Encrypted `gp3` EBS (20 GB root + 30 GB data) | ~$4.75 | Data volume retained across replacements |
+| EC2 `t3a.small` (`x86_64`, `standard` CPU credits) | ~$15.78 (or ~$9.93 w/ 1-yr EC2 Instance SP) | Required `x86_64` for `php:5.6-apache` (`$0.0216/hr` OD; `$0.0136/hr` 1-yr No Upfront EC2 SP) |
+| Encrypted `gp3` EBS (20 GB root + 30 GB data) | ~$4.76 | Data volume retained across replacements (`$0.0952/GB-mo` in `eu-central-1`) |
 | Public IPv4 / Elastic IP | ~$3.65 | AWS charges $0.005/hr for public IPv4 even when attached |
-| AWS WAFv2 (Web ACL + 4 rules) | ~$9.00 | Rate limit + IP Reputation + SQLi + KnownBadInputs |
-| Route 53 Hosted Zone + 4 Secrets Manager secrets + ECR + S3 + low-traffic CloudFront | ~$3.00 | CloudFront includes 1 TB/mo free tier; 1,000 invalidation paths/mo free |
-| **Total baseline** | **~$36/mo on-demand** (**~$30–31/mo** w/ 1-yr Savings Plan) | Default AWS Budget alert set to $40/mo (configurable in `infra/config.local.json`) |
+| AWS WAFv2 (Web ACL + 5 rules + ~48k req/day) | ~$10.88 | 2 rate limits + IP Reputation + SQLi + KnownBadInputs (`$5` ACL + `$5` rules + `$0.60/M` reqs) |
+| Secrets Manager (4 secrets) | ~$1.60 | $0.40/secret/mo (`origin`, `db-root`, `db-web`, `db-crawler`) |
+| Route 53 Hosted Zone + DNS queries + S3 + ECR | ~$1.25 | Hosted zone `$0.50/mo` + queries; CloudFront & filtered WAF CW Logs stay within Free Tier |
+| **Total baseline** | **~$37.92/mo on-demand** (**~$32.09/mo** w/ 1-yr EC2 SP) | Observed steady-state run-rate; optional AWS Budget configured via `infra/config.local.json` |
 
 ## Deployment Runbook
 

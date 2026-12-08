@@ -40,8 +40,8 @@ services:
       - /data/images/people:/var/www/html/images/people:ro
       - /data/images/people_medium:/var/www/html/images/people_medium:ro
       - /data/images/people_tiny:/var/www/html/images/people_tiny:ro
+      - /data/smarty-cache:/var/www/html/cache:rw
     tmpfs:
-      - /var/www/html/cache:size=64m,uid=33,gid=33,mode=0755
       - /var/www/html/templates_c:size=64m,uid=33,gid=33,mode=0755
       - /tmp:size=32m
       - /var/run/apache2:size=8m

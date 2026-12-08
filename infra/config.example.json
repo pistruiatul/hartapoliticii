@@ -2,7 +2,7 @@
   "domainName": "hartapoliticii.ro",
   "primaryRegion": "eu-central-1",
   "cloudfrontPrefixListId": "pl-a3a144ca",
-  "monthlyBudgetUsd": 40,
-  "wafSqliBlockMode": false,
+  "monthlyBudgetUsd": 50,
+  "wafSqliBlockMode": true,
   "alertEmail": "replace-with-your-email@example.com"
 }
