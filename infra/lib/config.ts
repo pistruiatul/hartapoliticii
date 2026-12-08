@@ -26,8 +26,8 @@ const DEFAULTS: AppConfig = {
   // AWS-managed com.amazonaws.global.cloudfront.origin-facing prefix list in eu-central-1.
   cloudfrontPrefixListId: 'pl-a3a144ca',
   monthlyBudgetUsd: 40,
-  // Start in Count mode so Romanian diacritics and search queries can be verified before blocking.
-  wafSqliBlockMode: false,
+  // Block SQLi probes at the edge (verified against live WAF logs; override to false in config.local.json if debugging).
+  wafSqliBlockMode: true,
 };
 
 function readLocalConfig(): LocalConfigFile {

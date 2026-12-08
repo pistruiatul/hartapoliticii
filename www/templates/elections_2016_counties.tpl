@@ -273,5 +273,5 @@
         </div>
     </td>
 
-<table>
+</table>
     <br>

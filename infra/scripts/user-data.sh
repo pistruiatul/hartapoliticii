@@ -37,7 +37,9 @@ if [ -n "$DATA_DEV" ]; then
   fi
 fi
 
-mkdir -p /data/mysql /data/images/people /data/images/people_medium /data/images/people_tiny
+mkdir -p /data/mysql /data/smarty-cache /data/images/people /data/images/people_medium /data/images/people_tiny
+chown 33:33 /data/smarty-cache
+chmod 0755 /data/smarty-cache
 mkdir -p /etc/hartapoliticii/certs /run/hartapoliticii
 chmod 0700 /run/hartapoliticii
 
@@ -109,5 +111,27 @@ Persistent=true
 WantedBy=timers.target
 EOF
 
+cat <<'EOF' > /etc/systemd/system/hartapoliticii-prune-cache.service
+[Unit]
+Description=Prune expired Smarty 2 cache files from /data/smarty-cache
+
+[Service]
+Type=oneshot
+ExecStart=/opt/hartapoliticii/infra/scripts/prune-smarty-cache.sh
+EOF
+
+cat <<'EOF' > /etc/systemd/system/hartapoliticii-prune-cache.timer
+[Unit]
+Description=Prune expired Smarty cache files hourly
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=300
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+
 systemctl daemon-reload
-systemctl enable hartapoliticii-cert-renew.timer hartapoliticii-backup.timer
+systemctl enable --now hartapoliticii-cert-renew.timer hartapoliticii-backup.timer hartapoliticii-prune-cache.timer

@@ -174,6 +174,23 @@ export class EdgeSecurityStack extends cdk.Stack {
     new wafv2.CfnLoggingConfiguration(this, 'WafLoggingConfiguration', {
       resourceArn: webAcl.attrArn,
       logDestinationConfigs: [wafLogGroupArnNoWildcard],
+      // CloudFormation passes LoggingFilter through verbatim (PascalCase keys required).
+      // Drop normal ALLOW traffic (already logged to S3 by CloudFront) to stay well within
+      // CloudWatch Logs' 5 GB/mo Free Tier while keeping all BLOCK/COUNT security events.
+      loggingFilter: {
+        DefaultBehavior: 'DROP',
+        Filters: [
+          {
+            Behavior: 'KEEP',
+            Requirement: 'MEETS_ANY',
+            Conditions: [
+              { ActionCondition: { Action: 'BLOCK' } },
+              { ActionCondition: { Action: 'COUNT' } },
+              { ActionCondition: { Action: 'EXCLUDED_AS_COUNT' } },
+            ],
+          },
+        ],
+      },
     });
 
     this.webAclArn = webAcl.attrArn;
