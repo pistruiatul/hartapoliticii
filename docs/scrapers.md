@@ -68,7 +68,7 @@ Upstream Sources (RSS / HTML)
 - **Cabinet title conventions:** `www/mods/gov_ro_compact.php` and `gov_ro_expanded.php` look up `title = 'Prim-ministru'`, `title LIKE 'viceprim%'`, and strip the case-sensitive prefix `'Ministrul '`. `gov_cabinet` normalizes scraped lowercase titles to match these expectations, and `CabinetRepository` keys updates by `(name, title)` so returning ministers create a new term instead of stretching an old 2009–2012 term.
 - **Party alias safety (`USR` vs `PUSR`):** In the legacy 2008 `parties` table, `id = 26` named `USR` is the ethnic minority organization *Uniunea Sârbilor din România* (`minoritati = 1`), whereas modern *Uniunea Salvați România* is `PUSR` (`id = 57`, `minoritati = 0`). `ParliamentRepository` explicitly maps `USR` → `PUSR` and matches `minoritati = 0` for political parties.
 - **Never insert unknown `what` keys into `people_history`:** `www/person.php` dynamically `include()`s `www/mods/<what>_compact.php` for every row in `people_history`. Store modern parliament metadata in `people_facts` (`281/*`) unless a corresponding PHP module exists.
-- **`people` roster freshness:** `parliament_281` runs **first** in every daily `--all` job, syncing 2020 and 2024 Romanian deputies and senators from `281.ro` (CC-BY 4.0) into `people` and updating the live `PeopleIndex` immediately so news scrapers running seconds later match modern MPs. News NER still intentionally never auto-creates `people` rows (recording unmatched press names in `news_qualifiers` instead).
+- **`people` roster freshness & `281.ro` name normalization:** `parliament_281` runs **first** in every daily `--all` job, syncing 2020 and 2024 Romanian deputies and senators from `281.ro` (CC-BY 4.0) into `people` and updating the live `PeopleIndex` immediately so news scrapers running seconds later match modern MPs. Because `281.ro` mirrors `cdep.ro` (`Surname GivenName(s)`) for `deputies` and `senat.ro` (`GivenName(s) Surname`) for `senators`, `scrapers/scrapers/parliament_281/scraper.py` flips deputy names into `GivenName(s) Surname` order and capitalizes letters after hyphens, and `ParliamentRepository` heals matching reversed/hyphen-lowercase rows in-place. News NER still intentionally never auto-creates `people` rows (recording unmatched press names in `news_qualifiers` instead).
 
 ## Active vs. Archived Scrapers
 
@@ -124,6 +124,10 @@ docker compose --profile crawler run --rm crawler run --all --json-summary
 # 4. Or develop scrapers completely standalone against the local API (no Docker/DB needed for scrapers/)
 INGEST_API_URL=http://127.0.0.1:8000 INGEST_API_TOKEN=local-dev-token \
   SCRAPER_CACHE_DIR=.cache/scrapers python -m scrapers run --source hotnews --dry-run
+
+# 5. Run unit tests (host python3 does not bundle pytest/pymysql/requests; use uv with network or Docker)
+uv run --project ingest_api --with pytest --with httpx pytest ingest_api/tests
+uv run --project scrapers --with pytest --with responses pytest scrapers/tests
 ```
 
 ## AWS Deployment & Operations

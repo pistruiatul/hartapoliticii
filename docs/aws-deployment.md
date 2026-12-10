@@ -174,3 +174,33 @@ Check current AWS rates on [EC2 pricing](https://aws.amazon.com/ec2/pricing/), [
 6. Connect to EC2 via SSM Session Manager (`aws ssm start-session --target <InstanceId>`), clone the repo to `/opt/hartapoliticii`, run `infra/scripts/fetch-secrets.sh` and `infra/scripts/renew-origin-cert.sh`, log into ECR, start MariaDB (`docker compose -f /opt/hartapoliticii/docker/compose.prod.yml up -d db`), import the ~750 MB DB dump + `images/people*` archives via S3, run `infra/scripts/scrub-prod-db.sql` and `infra/scripts/init-db-users.sh`, and bring up the full stack (`WEB_IMAGE=<ecr-uri>:latest docker compose -f /opt/hartapoliticii/docker/compose.prod.yml up -d`).
 7. Verify the site over HTTPS, check CloudWatch `aws-waf-logs-hartapoliticii` while `AWSManagedRulesSQLiRuleSet` is in `Count` mode against Romanian search/politician URLs, then set `"wafSqliBlockMode": true` in `infra/config.local.json` and re-deploy `HartaPoliticiiEdgeSecurityStack`.
 8. For future crawler updates, run `flock -w 1800 /run/hartapoliticii/db-job.lock docker compose -f /opt/hartapoliticii/docker/compose.prod.yml --profile crawler run --rm crawler ...` (avoiding overlap with nightly MyISAM `mysqldump`), followed by `/opt/hartapoliticii/infra/scripts/post-crawler.sh` to sync new photos to S3 and invalidate CloudFront (`/*`).
+
+## Routine Deploy (Updating Existing Production)
+
+When shipping changes to `www/`, `ingest_api/`, or `scrapers/` without CDK infrastructure changes:
+
+1. **Authenticate Docker with ECR (`eu-central-1`):**
+   ```sh
+   aws ecr get-login-password --region eu-central-1 \
+     | docker login --username AWS --password-stdin 259113718348.dkr.ecr.eu-central-1.amazonaws.com
+   ```
+2. **Build and push `linux/amd64` images for whichever services changed:**
+   ```sh
+   docker buildx build --platform linux/amd64 -f docker/web/Dockerfile.prod \
+     -t 259113718348.dkr.ecr.eu-central-1.amazonaws.com/hartapoliticii-web:latest --push .
+   docker buildx build --platform linux/amd64 \
+     -t 259113718348.dkr.ecr.eu-central-1.amazonaws.com/hartapoliticii-ingest-api:latest --push ./ingest_api
+   docker buildx build --platform linux/amd64 \
+     -t 259113718348.dkr.ecr.eu-central-1.amazonaws.com/hartapoliticii-crawler:latest --push ./scrapers
+   ```
+3. **Roll out on EC2 via SSM** (pull `web`, recreate container, flush `/data/smarty-cache`, and invalidate CloudFront `/*`—always run `post-crawler.sh` after `web` template/CSS changes even when no DB rows changed):
+   ```sh
+   source /etc/hartapoliticii/host.env
+   ECR_REGISTRY="${ECR_REPO_URI%/*}"
+   export WEB_IMAGE="${ECR_REPO_URI}:latest"
+   aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$ECR_REGISTRY"
+   docker pull "$WEB_IMAGE"
+   docker compose -f /opt/hartapoliticii/docker/compose.prod.yml up -d --no-deps --wait web
+   /opt/hartapoliticii/infra/scripts/post-crawler.sh
+   ```
+4. **One-off production MariaDB commands:** `docker-db-1` does not expose `$MYSQL_ROOT_PASSWORD` inside the container environment. Fetch `$DB_ROOT_SECRET_ARN` from Secrets Manager and pass `-e MYSQL_PWD="$DB_ROOT_PASS"` to `docker exec` (same pattern as `infra/scripts/backup-db.sh`), serializing writes with `/run/hartapoliticii/db-job.lock` when modifying tables.

@@ -8,13 +8,13 @@ Fixes:
    deputies (and any explicitly listed IDs via --flip-id).
 
 Usage (preview):
-  docker compose exec -T db mariadb -uroot -proot hartapoliticii -N -B -e "SELECT id, display_name FROM people" \\
+  bin/db-shell -N -B -e "SELECT id, display_name FROM people" \\
     | python3 tools/fix_display_names.py --dry-run
 
 Usage (apply to local DB):
-  docker compose exec -T db mariadb -uroot -proot hartapoliticii -N -B -e "SELECT id, display_name FROM people" \\
+  bin/db-shell -N -B -e "SELECT id, display_name FROM people" \\
     | python3 tools/fix_display_names.py \\
-    | docker compose exec -T db mariadb -uroot -proot hartapoliticii
+    | bin/db-shell
 """
 
 import argparse
