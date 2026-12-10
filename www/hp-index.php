@@ -74,17 +74,7 @@ $followPeopleHashById = array();
   <script src="js/politica.js?v=<?php echo md5_file('js/politica.js');?>"
           type="text/javascript"></script>
 
-  <script type="text/javascript">
-  var gaJsHost = (("https:" == document.location.protocol) ? "https://ssl." : "http://www.");
-  document.write(unescape("%3Cscript src='" + gaJsHost +
-    "google-analytics.com/ga.js' type='text/javascript'%3E%3C/script%3E"));
-  </script>
-  <script type="text/javascript">
-  try {
-  var pageTracker = _gat._getTracker("UA-71349-2");
-  pageTracker._trackPageview();
-  } catch(err) {}
-  </script>
+  <?php include_once('hp-includes/analytics.php'); ?>
 
 <?php
 // See if this was a search result and update the search logs.
