@@ -53,6 +53,7 @@ $followPeopleHashById = array();
     "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html>
 <head>
+  <?php include_once('hp-includes/analytics.php'); ?>
   <meta property="fb:admins" content="521485175" />
   <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
 
@@ -73,8 +74,6 @@ $followPeopleHashById = array();
 
   <script src="js/politica.js?v=<?php echo md5_file('js/politica.js');?>"
           type="text/javascript"></script>
-
-  <?php include_once('hp-includes/analytics.php'); ?>
 
 <?php
 // See if this was a search result and update the search logs.
