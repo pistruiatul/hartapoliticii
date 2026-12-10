@@ -66,11 +66,20 @@ class CachedHttpClient:
         namespace: str,
         use_cache: bool = True,
         allow_404: bool = False,
+        max_age_seconds: int | None = None,
     ) -> tuple[bytes | None, bool]:
         """Fetch raw bytes from cache or network. Returns (content_or_None_on_404, from_cache)."""
         cache_file = self._cache_path(namespace, url)
         if use_cache and cache_file.is_file():
-            return cache_file.read_bytes(), True
+            is_fresh = True
+            if max_age_seconds is not None:
+                try:
+                    age = time.time() - cache_file.stat().st_mtime
+                    is_fresh = age <= max_age_seconds
+                except OSError:
+                    is_fresh = False
+            if is_fresh:
+                return cache_file.read_bytes(), True
 
         self._throttle(url)
         resp = self._session.get(url, timeout=self._timeout)
@@ -94,9 +103,14 @@ class CachedHttpClient:
         encoding: str = "utf-8",
         use_cache: bool = True,
         allow_404: bool = False,
+        max_age_seconds: int | None = None,
     ) -> tuple[str | None, bool]:
         raw, from_cache = self.get_bytes(
-            url, namespace=namespace, use_cache=use_cache, allow_404=allow_404
+            url,
+            namespace=namespace,
+            use_cache=use_cache,
+            allow_404=allow_404,
+            max_age_seconds=max_age_seconds,
         )
         if raw is None:
             return None, from_cache

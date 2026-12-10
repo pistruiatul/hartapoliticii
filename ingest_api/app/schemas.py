@@ -103,6 +103,19 @@ class ParliamentMemberIn(BaseModel):
     birth_date: str = Field(default="", max_length=30)
     wealth_url: str = Field(default="", max_length=250)
     committees: list[str] = Field(default_factory=list, max_length=30)
+    attendance_present: int | None = Field(default=None, ge=0)
+    attendance_total: int | None = Field(default=None, ge=0)
+    attendance_pct: float | None = Field(default=None, ge=0.0, le=100.0)
+    attendance_unit: str = Field(default="", pattern="^(|sessions|votes)$")
+    votes_recorded: int | None = Field(default=None, ge=0)
+    votes_for: int | None = Field(default=None, ge=0)
+    votes_against: int | None = Field(default=None, ge=0)
+    votes_abstain: int | None = Field(default=None, ge=0)
+    votes_not_voted: int | None = Field(default=None, ge=0)
+    loyalty_pct: float | None = Field(default=None, ge=0.0, le=100.0)
+    maverick_pct: float | None = Field(default=None, ge=0.0, le=100.0)
+    maverick_votes: int | None = Field(default=None, ge=0)
+    maverick_total: int | None = Field(default=None, ge=0)
 
 
 class ParliamentBatchRequest(BaseModel):
@@ -117,3 +130,4 @@ class ParliamentBatchResponse(BaseModel):
     people_ambiguous: int
     facts_upserted: int
     parties_created: int
+    history_upserted: int = 0

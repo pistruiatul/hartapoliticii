@@ -274,12 +274,26 @@ def test_people_news_declarations_cabinet_roundtrip():
                     "full_name": "Mircea Abrudean",
                     "party": "PNL",
                     "county": "Cluj",
+                    "attendance_present": 66,
+                    "attendance_total": 86,
+                    "attendance_pct": 76.74,
+                    "attendance_unit": "sessions",
+                    "votes_recorded": 775,
+                    "votes_for": 743,
+                    "votes_against": 32,
+                    "votes_abstain": 0,
+                    "votes_not_voted": 0,
+                    "loyalty_pct": 100.0,
+                    "maverick_pct": 0.0,
+                    "maverick_votes": 0,
+                    "maverick_total": 775,
                 }
             ],
         },
     )
     assert rp.status_code == 200
     assert rp.json()["people_created"] == 1
+    assert rp.json()["history_upserted"] == 0
     # Newly created MP must immediately resolve in /v1/people/resolve.
     r_after = client.post(
         "/v1/people/resolve",

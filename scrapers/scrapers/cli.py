@@ -74,8 +74,10 @@ def cmd_run(args: argparse.Namespace) -> int:
             logger.info("Running scraper: %s (dry_run=%s)", name, args.dry_run)
             res = _run_source(name, http=http, api=api, cfg=cfg)
             results[name] = res
-            total_inserted += int(res.get("inserted", 0)) + int(
-                res.get("people_created", 0)
+            total_inserted += (
+                int(res.get("inserted", 0))
+                + int(res.get("people_created", 0))
+                + int(res.get("facts_upserted", 0))
             )
             logger.info("Finished %s: %s", name, res)
         except Exception as exc:

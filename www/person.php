@@ -163,6 +163,17 @@ if ($expandedModule = isExpandedModule($_GET['exp'])) {
   // If we are simply displaying a person's page, go through all the modules
   // that we loaded from people_history and load them one by one.
   foreach ($history as $moduleName) {
+    // Based on the module name, determine the PHP module file to include.
+    $filename = str_replace("/", "_", $moduleName);
+    if (strrpos($filename, 'expanded') === false) {
+      $modFile = "mods/{$filename}_compact.php";
+    } else {
+      $modFile = "mods/{$filename}.php";
+    }
+    if (!file_exists($modFile)) {
+      continue;
+    }
+
     // Display the wrapper for the module, with a title.
     // TODO(vivi): Move this stuff into a template.
     if ($moduleName == "resume") {
@@ -174,18 +185,7 @@ if ($expandedModule = isExpandedModule($_GET['exp'])) {
     echo "<a name='{$moduleName}'>";
     echo "<div class=moduletitle>$moduleTitle</div><div class=modulecontent>";
 
-    // Based on the module name, load the 'module_compact.php' file.
-    $filename = str_replace("/", "_", $moduleName);
-
-    // This test is a bit of a hack so that we can display the expaneded news
-    // module on the person's page when the person has only one other module.
-    if (strrpos($filename, 'expanded') === false) {
-      // If this is not an expanded module, include the compact one.
-      include("mods/{$filename}_compact.php");
-    } else {
-      // Otherwise just include the expanded module.
-      include("mods/{$filename}.php");
-    }
+    include($modFile);
 
     echo "</div></div>";
   }
