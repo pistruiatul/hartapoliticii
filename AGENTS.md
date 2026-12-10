@@ -51,7 +51,9 @@ open http://localhost:8080
 | `www/wp-content/themes/pistruiatul/` | Custom WordPress theme for the blog |
 | `db/` | Mock dump (`hartapoliticii_mock_data.sql`, 2012), electoral college GeoJSON, polling station CSVs |
 | `tools/` | Shell wrappers for crawlers and prod sync scripts (these refer to old prod hosts) |
-| `java/`, `python/` | Offline crawlers/parsers (cdep.ro, senat.ro, news, BEC) that fill the DB. Not needed to serve the site |
+| `java/`, `python/` | Legacy offline crawlers/parsers (2004–2016). Superseded by `ingest_api/` + `scrapers/` |
+| `ingest_api/` | Internal Python 3 FastAPI service isolating MariaDB ingestion & person resolution (`/v1/*`) |
+| `scrapers/` | Standalone Python 3 news/cabinet/steno scrapers talking exclusively to `ingest_api/` (zero DB deps) |
 | `Vagrantfile`, `vagrant-provision.sh` | **Legacy** Ubuntu 10.04 VM setup, superseded by Docker |
 
 ## Data

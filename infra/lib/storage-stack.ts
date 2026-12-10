@@ -9,6 +9,8 @@ export class StorageStack extends cdk.Stack {
   public readonly mediaBucket: s3.Bucket;
   public readonly logsBucket: s3.Bucket;
   public readonly webRepository: ecr.Repository;
+  public readonly ingestApiRepository: ecr.Repository;
+  public readonly crawlerRepository: ecr.Repository;
   public readonly originSecret: secretsmanager.Secret;
   public readonly dbRootSecret: secretsmanager.Secret;
   public readonly dbWebSecret: secretsmanager.Secret;
@@ -82,6 +84,34 @@ export class StorageStack extends cdk.Stack {
       removalPolicy: cdk.RemovalPolicy.RETAIN,
     });
 
+    // Private ECR repository for the internal Python 3 Ingest API (DB boundary).
+    this.ingestApiRepository = new ecr.Repository(this, 'IngestApiRepository', {
+      repositoryName: 'hartapoliticii-ingest-api',
+      encryption: ecr.RepositoryEncryption.AES_256,
+      imageScanOnPush: true,
+      lifecycleRules: [
+        {
+          description: 'Keep last 5 ingest-api images',
+          maxImageCount: 5,
+        },
+      ],
+      removalPolicy: cdk.RemovalPolicy.RETAIN,
+    });
+
+    // Private ECR repository for standalone Python 3 scrapers (zero DB credentials).
+    this.crawlerRepository = new ecr.Repository(this, 'CrawlerRepository', {
+      repositoryName: 'hartapoliticii-crawler',
+      encryption: ecr.RepositoryEncryption.AES_256,
+      imageScanOnPush: true,
+      lifecycleRules: [
+        {
+          description: 'Keep last 5 crawler images',
+          maxImageCount: 5,
+        },
+      ],
+      removalPolicy: cdk.RemovalPolicy.RETAIN,
+    });
+
     // Auto-generated secrets (alphanumeric only so shell env, Caddyfile, and SQL GRANT stay clean).
     const secretGen: secretsmanager.SecretStringGenerator = {
       passwordLength: 40,
@@ -117,6 +147,12 @@ export class StorageStack extends cdk.Stack {
     });
     new cdk.CfnOutput(this, 'LogsBucketName', {
       value: this.logsBucket.bucketName,
+    });
+    new cdk.CfnOutput(this, 'IngestApiRepositoryUri', {
+      value: this.ingestApiRepository.repositoryUri,
+    });
+    new cdk.CfnOutput(this, 'CrawlerRepositoryUri', {
+      value: this.crawlerRepository.repositoryUri,
     });
     new cdk.CfnOutput(this, 'WebRepositoryUri', {
       value: this.webRepository.repositoryUri,

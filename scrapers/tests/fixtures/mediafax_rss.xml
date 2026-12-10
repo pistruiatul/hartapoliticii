@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Mediafax Politic</title>
+    <item>
+      <title>Proiect al Ministerului Finanțelor privind impozitele locale</title>
+      <link>https://www.mediafax.ro/politic/sample-mediafax-1</link>
+      <pubDate>Thu, 10 Dec 2026 19:20:51 +0000</pubDate>
+      <description>Proiect în dezbatere publică.</description>
+      <content:encoded><![CDATA[<p>Alexandru Nazare, ministrul finanțelor, și Titus Corlățean au participat la dezbatere.</p>]]></content:encoded>
+      <enclosure url="https://www.mediafax.ro/wp-content/uploads/2026/12/finante.jpg" length="500" type="image/jpeg" />
+    </item>
+  </channel>
+</rss>

@@ -4,6 +4,7 @@ import * as budgets from 'aws-cdk-lib/aws-budgets';
 import * as acm from 'aws-cdk-lib/aws-certificatemanager';
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
+import * as ecr from 'aws-cdk-lib/aws-ecr';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as route53 from 'aws-cdk-lib/aws-route53';
 import * as targets from 'aws-cdk-lib/aws-route53-targets';
@@ -21,6 +22,8 @@ export interface EdgeStackProps extends cdk.StackProps {
   readonly logsBucket: s3.IBucket;
   readonly originSecret: secretsmanager.ISecret;
   readonly instanceRole: iam.IRole;
+  readonly ingestApiRepository: ecr.IRepository;
+  readonly crawlerRepository: ecr.IRepository;
   readonly monthlyBudgetUsd: number;
   readonly alertEmail?: string;
 }
@@ -179,6 +182,26 @@ export class EdgeStack extends cdk.Stack {
               resource: 'distribution',
               resourceName: distribution.distributionId,
             }),
+          ],
+        }),
+      ],
+    });
+
+    // Grant the EC2 instance role pull access to the ingest-api and crawler ECR repositories.
+    new iam.Policy(this, 'CrawlerEcrPullPolicy', {
+      roles: [props.instanceRole],
+      statements: [
+        new iam.PolicyStatement({
+          sid: 'AllowPullIngestApiAndCrawlerImages',
+          effect: iam.Effect.ALLOW,
+          actions: [
+            'ecr:BatchCheckLayerAvailability',
+            'ecr:GetDownloadUrlForLayer',
+            'ecr:BatchGetImage',
+          ],
+          resources: [
+            props.ingestApiRepository.repositoryArn,
+            props.crawlerRepository.repositoryArn,
           ],
         }),
       ],

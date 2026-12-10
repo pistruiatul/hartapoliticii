@@ -32,3 +32,9 @@ www/cache/*
 # Local database dumps (real data, never commit)
 db/dumps/*
 !db/dumps/.gitkeep
+
+# Python 3 caches and local scraper cache
+__pycache__/
+.pytest_cache/
+*.egg-info/
+.cache/
