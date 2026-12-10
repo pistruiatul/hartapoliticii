@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # Open a MariaDB shell on the local `hartapoliticii` database.
 # Extra arguments are passed through, e.g. bin/db-shell -e "SHOW TABLES"
+# Supports both interactive prompts and piped stdin (e.g. cat fix.sql | bin/db-shell).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-exec docker compose exec db mariadb -uroot -proot hartapoliticii "$@"
+tty_args=()
+if [ ! -t 0 ]; then
+  tty_args=(-T)
+fi
+exec docker compose exec "${tty_args[@]}" db mariadb -uroot -proot hartapoliticii "$@"
