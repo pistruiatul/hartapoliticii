@@ -1,7 +1,7 @@
 {* Smarty *}
 
 <a name="{$NEWS_CODE}"></a>
-<table width=970 cellspacing=15>
+<table width=1160 cellspacing=15>
   <tr>
     <td width=350 valign="top">
     

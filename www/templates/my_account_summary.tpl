@@ -1,6 +1,6 @@
 {* Smarty *}
 
-<table width=970>
+<table width=1160>
   <td valign=top>
   <div class="my_account">
 

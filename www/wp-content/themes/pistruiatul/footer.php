@@ -23,7 +23,7 @@
 
 		<?php wp_footer(); ?>
 
-<table width="970" cellspacing="15"></head>
+<table width="1160" cellspacing="15">
 <td>
 
   <hr size="1" style="color:#DDD">

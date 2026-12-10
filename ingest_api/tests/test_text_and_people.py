@@ -3,6 +3,8 @@ from app.text import (
     approx_subset_distance,
     canonical_name,
     distance_between_strings,
+    is_reversed_display_name,
+    normalize_display_name,
     normalize_name_parts,
     sanitize_utf8mb3,
     strip_diacritics,
@@ -45,6 +47,17 @@ def test_sanitize_utf8mb3_strips_emojis():
 def test_normalize_name_parts_parity():
     assert normalize_name_parts("Corlățean, Titus".replace(",", "")) == ["corlatean", "titus"]
     assert canonical_name("Mihai-Răzvan Ungureanu") == "mihai razvan ungureanu"
+
+
+def test_normalize_display_name_and_reversal():
+    assert normalize_display_name("Iulian-alexandru Muraru") == "Iulian-Alexandru Muraru"
+    assert normalize_display_name("Marius-alin   Vlad") == "Marius-Alin Vlad"
+    assert normalize_display_name("Vicol-ciorbă Laura-cătălina") == "Vicol-Ciorbă Laura-Cătălina"
+    assert is_reversed_display_name("Simion George-Nicolae", "George-Nicolae Simion") is True
+    assert is_reversed_display_name("Vicol-Ciorbă Laura-Cătălina", "Laura-Cătălina Vicol-Ciorbă") is True
+    assert is_reversed_display_name("Macovei Ilie Simona-Elena", "Simona-Elena Macovei Ilie") is True
+    assert is_reversed_display_name("George-Nicolae Simion", "George-Nicolae Simion") is False
+    assert is_reversed_display_name("Nicușor Dan", "Ilie Bolojan") is False
 
 
 def test_distance_between_strings():
@@ -110,3 +123,13 @@ def test_people_index_ambiguous_when_two_supersets_match():
     status, match = idx.resolve_one("Ion Popescu")
     assert status == "ambiguous"
     assert match is None
+
+
+def test_people_index_update_display_name_in_place():
+    idx = _make_index()
+    idx.update_display_name(3200, "Alexandru-Ion Nazare")
+    status, match = idx.resolve_one("Alexandru Nazare")
+    assert status == "match"
+    assert match is not None
+    assert match.display_name == "Alexandru-Ion Nazare"
+    assert len(idx) == 7

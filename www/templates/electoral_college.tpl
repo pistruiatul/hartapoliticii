@@ -1,6 +1,6 @@
 {* Smarty *}
 
-<table width=970 cellspacing=15>
+<table width=1160 cellspacing=15>
   <td>
     <div style="float:right">
       <a href="/?cid=cauta_colegiu">Caută alt colegiu uninominal</a>
@@ -9,7 +9,7 @@
     <br>
     {if $college_image}
         <img src="{$college_image|lower|replace:' ':'_'}"
-        style=" border: 5px solid #eee;" width="960" height="150">
+        style=" border: 5px solid #eee;" width="1150" height="150">
         <br>
     {else}
         <div id="cartoDb" data-name="{$college_name}" data-county="{$pc_county_id}" data-number="{$pc_number}"></div>
@@ -32,9 +32,9 @@
         </script>
         {/literal}
     {/if}
-    <table width="970" style="margin-top:12px">
+    <table width="1160" style="margin-top:12px">
       <tr>
-      <td width="970" valign="top" colspan=2>
+      <td width="1160" valign="top" colspan=2>
         <div style="float:right">
           <a href="/?cid=sectii_votare">Caută-ți secția de votare</a>
         </div>

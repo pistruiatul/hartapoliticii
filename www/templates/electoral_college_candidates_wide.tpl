@@ -1,4 +1,4 @@
-<table width=950 cellpadding=2>
+<table width=1140 cellpadding=2>
   {section name=c loop=$candidates}
     {if $candidates[c].minoritati == 0}
       <tr class="candidaterow">

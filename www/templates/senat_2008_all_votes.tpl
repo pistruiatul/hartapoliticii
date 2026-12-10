@@ -1,6 +1,6 @@
 {* Smarty *}
 
-<table width=970 cellspacing=15>
+<table width=1160 cellspacing=15>
   <tr>
      <td align="right">
        <script type="text/javascript">
@@ -22,7 +22,7 @@
 
 
   <tr>
-    <td width=970 valign=top>
+    <td width=1160 valign=top>
       <table width=100% cellspacing=2>
       <tr>
         <td colspan="3">

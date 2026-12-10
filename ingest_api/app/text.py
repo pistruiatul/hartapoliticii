@@ -41,6 +41,32 @@ _DIACRITICS_MAP = str.maketrans(
 
 _PART_SPLIT_RE = re.compile(r"[\s\-]+")
 _NON_BMP_RE = re.compile(r"[\U00010000-\U0010FFFF]")
+_HYPHEN_LOWER_RE = re.compile(r"(?<=-)([^\W\d_])")
+
+
+def normalize_display_name(name: str) -> str:
+    """Collapse whitespace and capitalize letters immediately following hyphens in capitalized tokens."""
+    cleaned = " ".join((name or "").split())
+    if not cleaned:
+        return ""
+    tokens: list[str] = []
+    for tok in cleaned.split(" "):
+        if "-" in tok and tok[0].isupper():
+            tok = _HYPHEN_LOWER_RE.sub(lambda m: m.group(1).upper(), tok)
+        tokens.append(tok)
+    return " ".join(tokens)
+
+
+def is_reversed_display_name(existing: str, incoming: str) -> bool:
+    """Return True when existing is the 'Surname GivenName(s)' reversal of incoming 'GivenName(s) Surname'."""
+    ex_tokens = [strip_diacritics(t).lower() for t in existing.split() if t]
+    in_tokens = [strip_diacritics(t).lower() for t in incoming.split() if t]
+    if len(ex_tokens) < 2 or len(ex_tokens) != len(in_tokens) or ex_tokens == in_tokens:
+        return False
+    for split_idx in range(1, len(ex_tokens)):
+        if ex_tokens[split_idx:] + ex_tokens[:split_idx] == in_tokens:
+            return True
+    return False
 
 
 def strip_diacritics(text: str) -> str:

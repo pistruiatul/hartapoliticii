@@ -6,7 +6,7 @@
   var addresses = [];
 </script>
 
-<table width=970 cellspacing=10>
+<table width=1160 cellspacing=10>
   <tr>
     <td width=700 valign="top" rowspan=2>
 

@@ -1,6 +1,6 @@
 {* Smarty *}
 
-<table width=970 cellspacing=15>
+<table width=1160 cellspacing=15>
   <tr>
     <td>
       <span class="small">Atentie: Datele de prezenta sunt alcatuite pe baza tuturor voturilor electronice

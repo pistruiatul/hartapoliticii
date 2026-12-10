@@ -42,6 +42,25 @@ class PeopleIndex:
         self._by_canonical.setdefault(entry.canonical_name, []).append(entry)
         return entry
 
+    def update_display_name(self, person_id: int, display_name: str) -> None:
+        """Update display_name in-place for an already-indexed person without duplicating entries."""
+        clean = display_name.strip()
+        for idx, person in enumerate(self._people):
+            if person.person_id == person_id:
+                updated = IndexedPerson(
+                    person_id=person.person_id,
+                    canonical_name=person.canonical_name,
+                    display_name=clean,
+                    parts=person.parts,
+                )
+                self._people[idx] = updated
+                bucket = self._by_canonical.get(person.canonical_name)
+                if bucket:
+                    for b_idx, b_person in enumerate(bucket):
+                        if b_person.person_id == person_id:
+                            bucket[b_idx] = updated
+                return
+
     def resolve_one(self, query: str) -> tuple[str, PersonMatch | None]:
         """Resolve a candidate name. Returns ('match', PersonMatch) | ('ambiguous', None) | ('unmatched', None)."""
         parts = normalize_name_parts(query)

@@ -1,5 +1,5 @@
 
-<table width=970 cellspacing=15>
+<table width=1160 cellspacing=15>
   <tr>
   <td width=465 valign=top>
   <p class="smalltitle"><strong>Alegerile, foarte pe scurt - 7 Iunie</strong></p>

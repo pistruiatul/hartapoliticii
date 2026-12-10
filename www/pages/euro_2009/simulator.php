@@ -1,5 +1,5 @@
 
-<table width=970 cellspacing=15>
+<table width=1160 cellspacing=15>
   <tr><td valign=top width=200 colspan=2>
 
     <b>Simulator</b> - introdu procentele estimate și vezi cine iese europarlamentar

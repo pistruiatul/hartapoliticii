@@ -1,8 +1,8 @@
 {* Smarty *}
 
-<table width=970 cellspacing=15>
+<table width=1160 cellspacing=15>
   <tr>
-    <td width=970 valign="top">
+    <td width=1160 valign="top">
       <div class="college_search">
         <img src="/images/cautare_colegiu.png" style="float:right; margin-top:-10px;">
         <h2>Alegeri 2016 - listele electorale pe județe</h2>
@@ -12,13 +12,13 @@
         </div>
       </div>
 
-      <table width=970 cellspacing=15>
+      <table width=1160 cellspacing=15>
         <tr>
             {include file="elections_2016_counties.tpl"}
         </tr>
       </table>
 
-      <table width=960>
+      <table width=1150>
         <td valign="top">
           Site-ul BEC pentru aceste alegeri este aici:
           <a href="http://parlamentare2016.bec.ro/">parlamentare2016.bec.ro</a>

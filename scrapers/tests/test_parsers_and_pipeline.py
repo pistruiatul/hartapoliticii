@@ -11,6 +11,7 @@ from scrapers.news.rss_base import run_rss_source
 from scrapers.news.sources import NEWS_SOURCES
 from scrapers.parliament_281.scraper import (
     API_BASE,
+    normalize_281_full_name,
     parse_281_members,
     run_parliament_281,
 )
@@ -154,10 +155,16 @@ def test_parliament_281_parser_and_runner(tmp_path: Path):
     raw_bytes = (FIXTURES / "parliament_281_deputies.json").read_bytes()
     parsed = parse_281_members(json.loads(raw_bytes), chamber="deputies", legislature=2024)
     assert len(parsed) == 1
-    assert parsed[0]["full_name"] == "Adomnicăi Mirela Elena"
+    assert parsed[0]["full_name"] == "Mirela Elena Adomnicăi"
     assert parsed[0]["party"] == "PSD"
     assert parsed[0]["profile_url"] == "https://281.ro/deputies/2024/adomnicai-mirela-elena"
     assert parsed[0]["committees"] == ["Comisia pentru muncă și protecție socială (secretar)"]
+
+    assert normalize_281_full_name("Simion George-Nicolae", "deputies") == "George-Nicolae Simion"
+    assert normalize_281_full_name("Vicol-Ciorbă Laura-Cătălina", "deputies") == "Laura-Cătălina Vicol-Ciorbă"
+    assert normalize_281_full_name("Macovei Ilie Simona-Elena", "deputies") == "Simona-Elena Macovei Ilie"
+    assert normalize_281_full_name("Iulian-alexandru Muraru", "senators") == "Iulian-Alexandru Muraru"
+    assert normalize_281_full_name("Mircea Abrudean", "senators") == "Mircea Abrudean"
 
     responses.add(responses.GET, f"{API_BASE}/deputies/2024.json", body=raw_bytes, status=200)
     responses.add(responses.GET, f"{API_BASE}/senators/2024.json", body=b"[]", status=200)

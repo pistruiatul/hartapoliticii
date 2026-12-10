@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 import json
 import logging
 from pathlib import Path
+import re
 from typing import Any
 
 from scrapers.common.api_client import IngestApiClient
@@ -14,6 +15,41 @@ API_BASE = "https://281.ro/api"
 SITE_BASE = "https://281.ro"
 DEFAULT_LEGISLATURES = (2020, 2024)
 CHAMBERS = ("deputies", "senators")
+_HYPHEN_LOWER_RE = re.compile(r"(?<=-)([^\W\d_])")
+
+
+def _fix_hyphen_casing(name: str) -> str:
+    """Capitalize the letter immediately after a hyphen inside capitalized name tokens."""
+    fixed_tokens: list[str] = []
+    for tok in name.split():
+        if "-" in tok and tok[0].isupper():
+            tok = _HYPHEN_LOWER_RE.sub(lambda m: m.group(1).upper(), tok)
+        fixed_tokens.append(tok)
+    return " ".join(fixed_tokens)
+
+
+def normalize_281_full_name(full_name: str, chamber: str) -> str:
+    """Normalize 281.ro fullName into 'GivenName(s) Surname' order with proper hyphen casing.
+
+    281.ro mirrors cdep.ro ('Surname GivenName(s)') for deputies, while senat.ro
+    already uses 'GivenName(s) Surname' for senators.
+    """
+    cleaned = _fix_hyphen_casing(normalize_whitespace(full_name))
+    if not cleaned:
+        return ""
+    if chamber != "deputies":
+        return cleaned
+    tokens = cleaned.split(" ")
+    if len(tokens) < 2:
+        return cleaned
+    if (
+        len(tokens) == 3
+        and "-" in tokens[2]
+        and "-" not in tokens[0]
+        and "-" not in tokens[1]
+    ):
+        return f"{tokens[2]} {tokens[0]} {tokens[1]}"
+    return f"{' '.join(tokens[1:])} {tokens[0]}"
 
 
 def parse_281_members(
@@ -22,7 +58,7 @@ def parse_281_members(
     """Normalize static JSON records from 281.ro into /v1/parliament/members payloads."""
     members: list[dict[str, Any]] = []
     for item in raw_items:
-        full_name = normalize_whitespace(str(item.get("fullName") or ""))
+        full_name = normalize_281_full_name(str(item.get("fullName") or ""), chamber)
         if not full_name:
             continue
 
