@@ -1,0 +1,21 @@
+[
+  {
+    "id": "senators-mircea-abrudean",
+    "chamber": "senators",
+    "legislature": 2024,
+    "sourceId": "7ff0cd22-7bbb-4ca8-ada1-0473697459bd",
+    "sourceUrl": "https://www.senat.ro/FisaSenator.aspx?ParlamentarID=7ff0cd22-7bbb-4ca8-ada1-0473697459bd",
+    "fullName": "Mircea Abrudean",
+    "slug": "mircea-abrudean",
+    "party": "PNL",
+    "county": "Cluj",
+    "committees": [
+      {"name": "Comisia pentru energie", "role": "membru"}
+    ],
+    "stats": {
+      "attendancePresent": 66,
+      "attendanceTotal": 86,
+      "attendanceRatio": 0.7674418604651163
+    }
+  }
+]

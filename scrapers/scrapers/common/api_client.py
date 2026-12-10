@@ -183,6 +183,7 @@ class IngestApiClient:
                 "people_ambiguous": 0,
                 "facts_upserted": 0,
                 "parties_created": 0,
+                "history_upserted": 0,
             }
         if self._dry_run:
             logger.info(
@@ -196,6 +197,7 @@ class IngestApiClient:
                 "people_ambiguous": 0,
                 "facts_upserted": 0,
                 "parties_created": 0,
+                "history_upserted": 0,
                 "would_submit": len(members),
             }
         totals = {
@@ -205,6 +207,7 @@ class IngestApiClient:
             "people_ambiguous": 0,
             "facts_upserted": 0,
             "parties_created": 0,
+            "history_upserted": 0,
         }
         for idx in range(0, len(members), 250):
             chunk = members[idx : idx + 250]

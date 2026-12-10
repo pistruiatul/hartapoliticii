@@ -28,7 +28,7 @@
       {* ------------------------------------------------------------------*}
       {* Show the presence for the senate. *}
       <p class="smalltitle">
-        <strong>Prezența Senat</strong> <span class="small gray">(2008–2012)</span>
+        <strong>Prezența Senat</strong> <span class="small gray">({$senat_presence_leg})</span>
       </p>
 
       <table width="260" cellspacing="0" cellpadding="0">
@@ -44,7 +44,7 @@
       {* ------------------------------------------------------------------*}
       {* Show the presence for the house of deputies. *}
       <p class="smalltitle">
-        <strong>Prezența Cam. Dep.</strong> <span class="small gray">(2008–2012)</span>
+        <strong>Prezența Cam. Dep.</strong> <span class="small gray">({$cdep_presence_leg})</span>
       </p>
 
       <table width="260" cellspacing="0" cellpadding="0">

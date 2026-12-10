@@ -8,6 +8,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml" <?php language_attributes(); ?>>
 
 <head profile="http://gmpg.org/xfn/11">
+<?php include_once(ABSPATH . 'hp-includes/analytics.php'); ?>
 <meta http-equiv="Content-Type" content="<?php bloginfo('html_type'); ?>; charset=<?php bloginfo('charset'); ?>" />
 <meta property="fb:admins" content="521485175" />
 
@@ -29,8 +30,6 @@
 <?php if ( is_singular() ) wp_enqueue_script( 'comment-reply' ); ?>
 
 <?php wp_head(); ?>
-
-<?php include_once(ABSPATH . 'hp-includes/analytics.php'); ?>
 
 </head>
 <body>

@@ -56,7 +56,7 @@ Upstream Sources (RSS / HTML)
 | `POST /v1/news/articles` | Idempotent batch upsert of news articles, politician mentions, and appositive press qualifiers. | `news_articles`, `news_people`, `news_qualifiers` |
 | `GET /v1/declarations/cursor` | Returns highest already-ingested stenogram session ID for a URL prefix (kept available for any future parliamentary speech source). | `people_declarations` |
 | `POST /v1/declarations` | Idempotent batch upsert of parliamentary speeches. | `people_declarations` |
-| `POST /v1/parliament/members` | Idempotent upsert of parliamentary rosters (from 281.ro open data): matches or creates `people` (updating the live in-memory index immediately), resolves/creates `parties`, and upserts `people_facts`. | `people`, `parties`, `people_facts` |
+| `POST /v1/parliament/members` | Idempotent upsert of parliamentary rosters & 2024–2028 attendance/vote stats (from `281.ro` open data): matches or creates `people` (updating the live in-memory index immediately), resolves/creates `parties`, upserts `people_facts`, and registers `cdep/2024` / `senat/2024` in `people_history`. | `people`, `parties`, `people_facts`, `people_history` |
 | `POST /v1/cabinet/members` | Idempotent upsert of current Romanian Government cabinet members, linking matched politicians and ensuring `gov/ro` history exists. | `govro_people`, `people_history` |
 
 ### Critical Domain & Schema Invariants (Do Not Break)

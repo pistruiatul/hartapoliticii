@@ -2,6 +2,7 @@
 include_once('pages/functions_common.php');
 include_once('pages/cdep_2008/functions.php');
 include_once('pages/senat_2008/functions.php');
+include_once('mods/parliament_2024_functions.php');
 
 if ($uid > 0) {
   include_once('hp-includes/follow_graph.php');
@@ -35,13 +36,29 @@ if ($uid > 0 || !$t->is_cached('home_page_summary.tpl', $uid)) {
 
   $t->assign("links", getMostRecentUgcLinks(3, NULL, 0, time() - 3 * 86400));
 
-  // Get the top three senators.
-  $t->assign('top_senators', getSenatSorted(3, 'DESC', 3));
-  $t->assign('bottom_senators',array_reverse(getSenatSorted(3, 'ASC', 3)));
+  // Get top/bottom 3 senators for 2024-2028 (fallback to 2008-2012 if not yet ingested).
+  $topSenators = getParliament2024AttendanceSorted('senators', 'DESC', 3);
+  if (count($topSenators) > 0) {
+    $t->assign('senat_presence_leg', '2024–2028');
+    $t->assign('top_senators', $topSenators);
+    $t->assign('bottom_senators', array_reverse(getParliament2024AttendanceSorted('senators', 'ASC', 3)));
+  } else {
+    $t->assign('senat_presence_leg', '2008–2012');
+    $t->assign('top_senators', getSenatSorted(3, 'DESC', 3));
+    $t->assign('bottom_senators', array_reverse(getSenatSorted(3, 'ASC', 3)));
+  }
 
-  // Get the top three senators.
-  $t->assign('top_cdep', getCdepSorted(3, 'DESC', 3));
-  $t->assign('bottom_cdep', array_reverse(getCdepSorted(3, 'ASC', 3)));
+  // Get top/bottom 3 deputies for 2024-2028 (fallback to 2008-2012 if not yet ingested).
+  $topCdep = getParliament2024AttendanceSorted('deputies', 'DESC', 3);
+  if (count($topCdep) > 0) {
+    $t->assign('cdep_presence_leg', '2024–2028');
+    $t->assign('top_cdep', $topCdep);
+    $t->assign('bottom_cdep', array_reverse(getParliament2024AttendanceSorted('deputies', 'ASC', 3)));
+  } else {
+    $t->assign('cdep_presence_leg', '2008–2012');
+    $t->assign('top_cdep', getCdepSorted(3, 'DESC', 3));
+    $t->assign('bottom_cdep', array_reverse(getCdepSorted(3, 'ASC', 3)));
+  }
 
   // Active parties in the latest parliament legislature (from 281.ro roster).
   $parties = array();

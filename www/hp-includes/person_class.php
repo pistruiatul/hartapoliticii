@@ -486,6 +486,8 @@ class Person {
       case "qvorum/2009":  $moduleTitle = "Studiul Qvorum despre europarlamentari"; break;
       case "cdep/2008":    $moduleTitle = "Deputat 2008-2012"; break;
       case "senat/2008":   $moduleTitle = "Senator 2008-2012"; break;
+      case "cdep/2024":    $moduleTitle = "Deputat 2024-2028"; break;
+      case "senat/2024":   $moduleTitle = "Senator 2024-2028"; break;
       case "pres/2009":    $moduleTitle = "Candidat Președenție 2009"; break;
       case "gov/ro":       $moduleTitle = "Membru al guvernului"; break;
       case "video":        $moduleTitle = "Video"; break;
@@ -510,7 +512,9 @@ class Person {
     switch($what) {
       case "cdep/2004":    $moduleTitle = "Camera deputaților, 2004-2008"; break;
       case "cdep/2008":    $moduleTitle = "Camera deputaților, 2008-2012"; break;
+      case "cdep/2024":    $moduleTitle = "Camera Deputaților, 2024–2028"; break;
       case "senat/2004":   $moduleTitle = "Senat, 2004-2008"; break;
+      case "senat/2024":   $moduleTitle = "Senat, 2024–2028"; break;
       case "results/2008": $moduleTitle = "Rezultate alegeri, Noiembrie 2008"; break;
       case "results/2012": $moduleTitle = "Candidat parlamentare 2012"; break;
       case "results/2016": $moduleTitle = "Candidat alegeri 2016"; break;

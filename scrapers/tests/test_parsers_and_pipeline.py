@@ -11,8 +11,10 @@ from scrapers.news.rss_base import run_rss_source
 from scrapers.news.sources import NEWS_SOURCES
 from scrapers.parliament_281.scraper import (
     API_BASE,
+    apply_cdep_chamber_attendance,
     normalize_281_full_name,
     parse_281_members,
+    parse_281_votes_html,
     run_parliament_281,
 )
 from scrapers.thumbs.generate import generate_thumbnails
@@ -152,13 +154,62 @@ def test_gov_cabinet_parser_and_runner(tmp_path: Path):
 
 @responses.activate
 def test_parliament_281_parser_and_runner(tmp_path: Path):
-    raw_bytes = (FIXTURES / "parliament_281_deputies.json").read_bytes()
-    parsed = parse_281_members(json.loads(raw_bytes), chamber="deputies", legislature=2024)
-    assert len(parsed) == 1
-    assert parsed[0]["full_name"] == "Mirela Elena Adomnicăi"
-    assert parsed[0]["party"] == "PSD"
-    assert parsed[0]["profile_url"] == "https://281.ro/deputies/2024/adomnicai-mirela-elena"
-    assert parsed[0]["committees"] == ["Comisia pentru muncă și protecție socială (secretar)"]
+    dep_bytes = (FIXTURES / "parliament_281_deputies.json").read_bytes()
+    sen_bytes = (FIXTURES / "parliament_281_senators.json").read_bytes()
+    dep_votes_html = (FIXTURES / "parliament_281_deputy_votes.html").read_text("utf-8")
+    sen_votes_html = (FIXTURES / "parliament_281_senator_votes.html").read_text("utf-8")
+
+    parsed_deps = parse_281_members(json.loads(dep_bytes), chamber="deputies", legislature=2024)
+    assert len(parsed_deps) == 1
+    assert parsed_deps[0]["full_name"] == "Mirela Elena Adomnicăi"
+    assert parsed_deps[0]["party"] == "PSD"
+    assert parsed_deps[0]["profile_url"] == "https://281.ro/deputati/2024/adomnicai-mirela-elena/"
+    assert parsed_deps[0]["committees"] == ["Comisia pentru muncă și protecție socială (secretar)"]
+
+    parsed_sens = parse_281_members(json.loads(sen_bytes), chamber="senators", legislature=2024)
+    assert len(parsed_sens) == 1
+    assert parsed_sens[0]["profile_url"] == "https://281.ro/senatori/2024/mircea-abrudean/"
+    assert parsed_sens[0]["attendance_present"] == 66
+    assert parsed_sens[0]["attendance_total"] == 86
+    assert parsed_sens[0]["attendance_pct"] == 76.74
+    assert parsed_sens[0]["attendance_unit"] == "sessions"
+
+    dep_v = parse_281_votes_html(dep_votes_html)
+    assert dep_v == {
+        "votes_recorded": 1751,
+        "votes_for": 1329,
+        "votes_against": 320,
+        "votes_abstain": 35,
+        "votes_not_voted": 67,
+        "maverick_votes": 13,
+        "maverick_total": 1684,
+        "maverick_pct": 0.77,
+        "loyalty_pct": 99.23,
+    }
+    sen_v = parse_281_votes_html(sen_votes_html)
+    assert sen_v == {
+        "votes_recorded": 775,
+        "votes_for": 743,
+        "votes_against": 32,
+        "votes_abstain": 0,
+        "votes_not_voted": 0,
+        "maverick_votes": 0,
+        "maverick_total": 775,
+        "maverick_pct": 0.0,
+        "loyalty_pct": 100.0,
+    }
+
+    # Verify Option B chamber-wide attendance for CDEP.
+    sample_deps = [
+        {"chamber": "deputies", "legislature": 2024, "votes_recorded": 1800},
+        {"chamber": "deputies", "legislature": 2024, "votes_recorded": 900},
+    ]
+    assert apply_cdep_chamber_attendance(sample_deps) == 1800
+    assert sample_deps[0]["attendance_pct"] == 100.0
+    assert sample_deps[1]["attendance_pct"] == 50.0
+    assert sample_deps[1]["attendance_present"] == 900
+    assert sample_deps[1]["attendance_total"] == 1800
+    assert sample_deps[1]["attendance_unit"] == "votes"
 
     assert normalize_281_full_name("Simion George-Nicolae", "deputies") == "George-Nicolae Simion"
     assert normalize_281_full_name("Vicol-Ciorbă Laura-Cătălina", "deputies") == "Laura-Cătălina Vicol-Ciorbă"
@@ -166,17 +217,29 @@ def test_parliament_281_parser_and_runner(tmp_path: Path):
     assert normalize_281_full_name("Iulian-alexandru Muraru", "senators") == "Iulian-Alexandru Muraru"
     assert normalize_281_full_name("Mircea Abrudean", "senators") == "Mircea Abrudean"
 
-    responses.add(responses.GET, f"{API_BASE}/deputies/2024.json", body=raw_bytes, status=200)
-    responses.add(responses.GET, f"{API_BASE}/senators/2024.json", body=b"[]", status=200)
+    responses.add(responses.GET, f"{API_BASE}/deputies/2024.json", body=dep_bytes, status=200)
+    responses.add(responses.GET, f"{API_BASE}/senators/2024.json", body=sen_bytes, status=200)
+    responses.add(
+        responses.GET,
+        "https://281.ro/deputati/2024/adomnicai-mirela-elena/voturi/",
+        body=dep_votes_html,
+        status=200,
+    )
+    responses.add(
+        responses.GET,
+        "https://281.ro/senatori/2024/mircea-abrudean/voturi/",
+        body=sen_votes_html,
+        status=200,
+    )
     responses.add(
         responses.POST,
         f"{API_URL}/v1/parliament/members",
         json={
-            "processed": 1,
-            "people_created": 1,
+            "processed": 2,
+            "people_created": 2,
             "people_matched": 0,
             "people_ambiguous": 0,
-            "facts_upserted": 8,
+            "facts_upserted": 20,
             "parties_created": 0,
         },
         status=200,
@@ -185,8 +248,26 @@ def test_parliament_281_parser_and_runner(tmp_path: Path):
     api = IngestApiClient(base_url=API_URL, token="secret", dry_run=False)
     res = run_parliament_281(http=http, api=api, cache_dir=tmp_path, legislatures=(2024,))
     assert res["feeds_fetched"] == 2
-    assert res["members_parsed"] == 1
-    assert res["people_created"] == 1
+    assert res["members_parsed"] == 2
+    assert res["votes_pages_fetched"] == 2
+    assert res["votes_pages_cached"] == 0
+    assert res["people_created"] == 2
+
+    post_call = [c for c in responses.calls if c.request.url.endswith("/v1/parliament/members")][0]
+    sent_by_chamber = {m["chamber"]: m for m in json.loads(post_call.request.body)["members"]}
+    assert "slug" not in sent_by_chamber["deputies"]
+    assert sent_by_chamber["deputies"]["attendance_pct"] == 100.0
+    assert sent_by_chamber["deputies"]["attendance_present"] == 1751
+    assert sent_by_chamber["deputies"]["attendance_total"] == 1751
+    assert sent_by_chamber["deputies"]["attendance_unit"] == "votes"
+    assert sent_by_chamber["senators"]["attendance_pct"] == 76.74
+    assert sent_by_chamber["senators"]["attendance_unit"] == "sessions"
+    assert sent_by_chamber["senators"]["votes_recorded"] == 775
+
+    # Second run hits the 72h /voturi/ cache with 0 extra vote page network fetches.
+    res2 = run_parliament_281(http=http, api=api, cache_dir=tmp_path, legislatures=(2024,))
+    assert res2["votes_pages_fetched"] == 0
+    assert res2["votes_pages_cached"] == 2
 
 
 def test_thumbs_generator(tmp_path: Path):
