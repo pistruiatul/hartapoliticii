@@ -31,5 +31,41 @@ services:
       timeout: 5s
       retries: 20
 
+  ingest-api:
+    profiles: ["crawler"]
+    build: ./ingest_api
+    environment:
+      DB_HOST: db
+      DB_USER: root
+      DB_PASS: root
+      DB_NAME: hartapoliticii
+      INGEST_API_TOKEN: ${INGEST_API_TOKEN:-local-dev-token}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/v1/health', timeout=3)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  crawler:
+    profiles: ["crawler"]
+    build: ./scrapers
+    environment:
+      INGEST_API_URL: http://ingest-api:8000
+      INGEST_API_TOKEN: ${INGEST_API_TOKEN:-local-dev-token}
+      SCRAPER_CACHE_DIR: /data/crawler-cache
+      SCRAPER_IMAGES_DIR: /data/images
+    volumes:
+      - crawler_cache:/data/crawler-cache
+      - ./www/images:/data/images:rw
+    depends_on:
+      ingest-api:
+        condition: service_healthy
+
 volumes:
   dbdata:
+  crawler_cache:

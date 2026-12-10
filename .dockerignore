@@ -18,8 +18,10 @@ bin
 db
 docs
 infra
+ingest_api
 java
 python
+scrapers
 tools
 
 # Never bake local dev secrets or cached Smarty files (which contain localhost URLs).

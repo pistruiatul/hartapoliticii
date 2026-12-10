@@ -35,6 +35,12 @@ if [ ! -f /data/wp-salts.env ]; then
   chmod 0600 /data/wp-salts.env
 fi
 
+# Generate Ingest API bearer token once on the encrypted /data volume ($0/mo, internal-only).
+if [ ! -f /data/ingest-api-token.env ]; then
+  printf 'INGEST_API_TOKEN=%s\n' "$(openssl rand -hex 32)" > /data/ingest-api-token.env
+  chmod 0600 /data/ingest-api-token.env
+fi
+
 # 1. Caddy only receives X-Origin-Secret.
 cat <<EOF > /run/hartapoliticii/caddy.env
 ORIGIN_SECRET=${ORIGIN_SECRET}
@@ -57,13 +63,26 @@ MARIADB_ROOT_PASSWORD=${DB_ROOT_PASS}
 MARIADB_DATABASE=hartapoliticii
 EOF
 
-# 4. Crawler container only receives RW hp_crawler creds.
-cat <<EOF > /run/hartapoliticii/crawler.env
+# 4. Ingest API container (app_internal only) is the sole holder of RW hp_crawler creds.
+{
+  cat <<EOF
 DB_HOST=db
 DB_USER=hp_crawler
 DB_PASS=${DB_CRAWLER_PASS}
 DB_NAME=hartapoliticii
 EOF
+  cat /data/ingest-api-token.env
+} > /run/hartapoliticii/ingest-api.env
+
+# 5. Crawler container (internet egress) receives ONLY the internal API URL and bearer token (zero DB creds).
+{
+  cat <<EOF
+INGEST_API_URL=http://ingest-api:8000
+SCRAPER_CACHE_DIR=/data/crawler-cache
+SCRAPER_IMAGES_DIR=/data/images
+EOF
+  cat /data/ingest-api-token.env
+} > /run/hartapoliticii/crawler.env
 
 chmod 0600 /run/hartapoliticii/*.env
 echo "Updated per-container runtime env files in /run/hartapoliticii/."

@@ -61,6 +61,8 @@ new EdgeStack(app, 'HartaPoliticiiEdgeStack', {
   logsBucket: storageStack.logsBucket,
   originSecret: storageStack.originSecret,
   instanceRole: computeStack.instanceRole,
+  ingestApiRepository: storageStack.ingestApiRepository,
+  crawlerRepository: storageStack.crawlerRepository,
   monthlyBudgetUsd: config.monthlyBudgetUsd,
   alertEmail: config.alertEmail,
 });

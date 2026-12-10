@@ -1,0 +1,21 @@
+[
+  {
+    "id": "deputies-adomnicai-mirela-elena",
+    "chamber": "deputies",
+    "legislature": 2024,
+    "sourceId": "1",
+    "sourceUrl": "https://www.cdep.ro/ords/pls/parlam/structura2015.mp?idm=1&cam=2&leg=2024",
+    "fullName": "Adomnicăi Mirela Elena",
+    "slug": "adomnicai-mirela-elena",
+    "party": "PSD",
+    "county": "SUCEAVA",
+    "photoUrl": "https://www.cdep.ro/parlamentari/l2024/AdomnicaiMirelaElena.JPG",
+    "birthDate": "1970-08-15",
+    "committees": [
+      {"name": "Comisia pentru muncă și protecție socială", "role": "secretar"}
+    ],
+    "links": {
+      "wealthDeclarations": "https://www.cdep.ro/ords/pls/parlam/structura2015.mp?idm=1&cam=2&leg=2024&pag=5"
+    }
+  }
+]

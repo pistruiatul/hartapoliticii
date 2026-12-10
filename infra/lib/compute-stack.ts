@@ -182,8 +182,10 @@ export class ComputeStack extends cdk.Stack {
       role: this.instanceRole,
       // x86_64 required because official php:5.6-apache images have no arm64 build.
       instanceType: ec2.InstanceType.of(ec2.InstanceClass.T3A, ec2.InstanceSize.SMALL),
-      machineImage: ec2.MachineImage.latestAmazonLinux2023({
-        cpuType: ec2.AmazonLinuxCpuType.X86_64,
+      // Pin the public Amazon Linux 2023 (x86_64) AMI so unrelated IAM/stack updates
+      // do not trigger accidental EC2 replacement when AWS publishes a newer AL2023 AMI.
+      machineImage: ec2.MachineImage.genericLinux({
+        [region]: 'ami-048afc2da91bc74d1',
       }),
       // Prevent surprise T3 unlimited CPU credit overage charges during crawler runs.
       creditSpecification: ec2.CpuCredits.STANDARD,
