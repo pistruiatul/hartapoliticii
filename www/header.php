@@ -7,4 +7,4 @@
 <body onload="loadHandler();">
 <center>
 <?php include_once('hp-includes/top_menu.php')?>
-<table width="970" cellspacing=0 cellpadding=0><td>
+<table width="1160" cellspacing=0 cellpadding=0><td>

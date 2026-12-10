@@ -1,15 +1,15 @@
 {* Smarty *}
 
-<table width=970 cellspacing=15>
+<table width=1160 cellspacing=15>
   <td>
 
 
 
-    <table width="970" style="margin-top:12px">
+    <table width="1160" style="margin-top:12px">
       <!-- Running in 2016 -->
 
       <tr>
-        <td width="970" valign="top" colspan=2>
+        <td width="1160" valign="top" colspan=2>
 
           <div style="margin-bottom:12px; font-size: 1.4em;">Candidați 2016 - <b>{$county_name}, {$cam}</b> - {$locuri}
             <span style="float:right" class="small">

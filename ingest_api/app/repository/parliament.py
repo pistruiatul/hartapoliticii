@@ -1,7 +1,14 @@
 from app.repository.db import Database
 from app.repository.people import PeopleIndex
 from app.schemas import ParliamentBatchRequest, ParliamentBatchResponse
-from app.text import canonical_name, normalize_name_parts, sanitize_utf8mb3, strip_diacritics
+from app.text import (
+    canonical_name,
+    is_reversed_display_name,
+    normalize_display_name,
+    normalize_name_parts,
+    sanitize_utf8mb3,
+    strip_diacritics,
+)
 
 # Map modern party abbreviations from 281.ro onto existing parties.name entries
 # (notably USR -> PUSR because party id 26 'USR' is the 2008 minority 'Uniunea Sârbilor din România').
@@ -117,7 +124,9 @@ class ParliamentRepository:
             with conn.cursor() as cur:
                 for member in req.members:
                     processed += 1
-                    display_name = sanitize_utf8mb3(member.full_name.strip())[:100]
+                    display_name = normalize_display_name(
+                        sanitize_utf8mb3(member.full_name.strip())
+                    )[:100]
                     parts = normalize_name_parts(display_name)
                     if len(parts) < 2:
                         continue
@@ -130,6 +139,19 @@ class ParliamentRepository:
                     if status == "match" and match is not None:
                         person_id = match.person_id
                         people_matched += 1
+                        fixed_existing = normalize_display_name(match.display_name)[:100]
+                        if is_reversed_display_name(fixed_existing, display_name):
+                            cur.execute(
+                                "UPDATE people SET display_name = %s WHERE id = %s",
+                                (display_name, person_id),
+                            )
+                            people_index.update_display_name(person_id, display_name)
+                        elif fixed_existing and fixed_existing != match.display_name:
+                            cur.execute(
+                                "UPDATE people SET display_name = %s WHERE id = %s",
+                                (fixed_existing, person_id),
+                            )
+                            people_index.update_display_name(person_id, fixed_existing)
                     else:
                         canon = canonical_name(display_name)[:100]
                         cur.execute(

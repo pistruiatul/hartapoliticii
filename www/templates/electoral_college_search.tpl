@@ -1,8 +1,8 @@
 {* Smarty *}
 
-<table width=970 cellspacing=15>
+<table width=1160 cellspacing=15>
   <tr>
-    <td width=970 valign="top">
+    <td width=1160 valign="top">
 
       <div class="college_search">
         <img src="/images/cautare_colegiu.png">
@@ -24,7 +24,7 @@
 
       </div>
 
-      <table width=960>
+      <table width=1150>
         <td valign="top">
         <b>Data alegerilor: 9 Decembrie</b>.<br>
 

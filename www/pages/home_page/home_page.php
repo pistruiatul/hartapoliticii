@@ -11,9 +11,6 @@ $title = "Informații obiective despre politicieni și alegeri";
 <meta property='og:image' content='http://hartapoliticii.ro/top_title.png' />
 <meta property='fb:app_id' content='205183855930' />
 
-<!-- Update your html tag to include the itemscope and itemtype attributes -->
-<html itemscope itemtype="http://schema.org/Organization">
-
 <!-- Add the following three tags inside head -->
 <meta itemprop="name" content="Informații obiective despre politicieni și alegeri - Harta Politicii din România">
 <meta itemprop="description" content="Punctul tău de referință pentru politicieni Români. Află cum au votat, cum au fost aleși, unde au fost menționați.">

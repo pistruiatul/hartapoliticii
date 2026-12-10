@@ -1,6 +1,6 @@
 {* Smarty *}
 
-<table width=970 cellspacing=15>
+<table width=1160 cellspacing=15>
 <td>
 	Harta Politicii învață semi-automat din presă fapte despre politicieni. 
   Această pagină listează cele mai recente fapte învățate, cu data la care

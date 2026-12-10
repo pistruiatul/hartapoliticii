@@ -1,6 +1,6 @@
 {* Smarty *}
 
-<table width=970 cellspacing=15>
+<table width=1160 cellspacing=15>
   {if $show_people}
   <td valign="top">
     {* ---------------------------------------------- *}

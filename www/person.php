@@ -125,7 +125,7 @@ $t->display('person_top_bar.tpl');
 
 // ----------------------------------------------------------------
 // -- This person's left hand side identity, photo and links ------
-echo "<table width=970 cellpadding=0 cellspacing=0>";
+echo "<table width=1160 cellpadding=0 cellspacing=0>";
 
 // ----------------------------------------------------------
 // --------------- The main mods section --------------------

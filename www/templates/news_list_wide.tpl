@@ -1,20 +1,20 @@
 {* Smarty *}
 
 <div class="medium">
-<table cellspacing=2 cellpadding=2 class="recent_news">
+<table cellspacing="0" cellpadding="0" class="recent_news">
   {section name=n loop=$news}
-    <tr>
-    <td valign="top">
+    <tr class="recent_news_row">
+    <td valign="top" class="news_date_col">
       <span class="small">
         <em>{$news[n].time|date_format:"%e&nbsp;%b"}</em><br>
-        <em><span class="light_gray">{$news[n].time|date_format:"%l%p"|replace:"PM":"pm"|replace:"AM":"am"}</span></em>
+        <em><span class="news_time_hour">{$news[n].time|date_format:"%H:%M"}</span></em>
       </span>
     </td>
 
     {if $news[n].photo != ""}
-      <td valign="top">
+      <td valign="top" class="news_body_col">
     {else}
-      <td colspan="2" valign="top">
+      <td colspan="2" valign="top" class="news_body_col">
     {/if}
 
       <div class="recent_news_block">
@@ -22,12 +22,15 @@
           <a href="{$news[n].link}" target="_blank">
             {$news[n].title|stripslashes}
           </a>
-        </div>&nbsp;
-        <nobr>
-        <img src="images/popout_icon.gif" border="0" width="12"
-             height="12" hspace="5">
-          <span class="gray medium">{$news[n].source}</span>
-        </nobr>
+        </div>
+
+        <div class="news_source_line">
+          <a href="{$news[n].link}" target="_blank" class="news_source_link">
+            <img src="images/popout_icon.gif" border="0" width="11"
+                 height="11" alt="">
+            <span>{$news[n].source}</span>
+          </a>
+        </div>
 
         {include file="news_list_mentions_block.tpl"
             people=$news[n].people
@@ -39,10 +42,12 @@
 
     {if $news[n].photo != ""}
       {* If this article has a photo, put a div here with that photo *}
-      <td width="100" valign="top">
+      <td valign="top" class="news_photo_col">
         <div class="container">
           <div class="photo">
-            <img src="{$news[n].photo}{if ($news[n].source == 'hotnews' || $news[n].source == 'mediafax') }?width=100{/if}" width="100">
+            <a href="{$news[n].link}" target="_blank">
+              <img src="{$news[n].photo}" alt="">
+            </a>
           </div>
         </div>
       </td>
