@@ -182,16 +182,16 @@ When shipping changes to `www/`, `ingest_api/`, or `scrapers/` without CDK infra
 1. **Authenticate Docker with ECR (`eu-central-1`):**
    ```sh
    aws ecr get-login-password --region eu-central-1 \
-     | docker login --username AWS --password-stdin 259113718348.dkr.ecr.eu-central-1.amazonaws.com
+     | docker login --username AWS --password-stdin <account-id>.dkr.ecr.eu-central-1.amazonaws.com
    ```
 2. **Build and push `linux/amd64` images for whichever services changed:**
    ```sh
    docker buildx build --platform linux/amd64 -f docker/web/Dockerfile.prod \
-     -t 259113718348.dkr.ecr.eu-central-1.amazonaws.com/hartapoliticii-web:latest --push .
+     -t <account-id>.dkr.ecr.eu-central-1.amazonaws.com/hartapoliticii-web:latest --push .
    docker buildx build --platform linux/amd64 \
-     -t 259113718348.dkr.ecr.eu-central-1.amazonaws.com/hartapoliticii-ingest-api:latest --push ./ingest_api
+     -t <account-id>.dkr.ecr.eu-central-1.amazonaws.com/hartapoliticii-ingest-api:latest --push ./ingest_api
    docker buildx build --platform linux/amd64 \
-     -t 259113718348.dkr.ecr.eu-central-1.amazonaws.com/hartapoliticii-crawler:latest --push ./scrapers
+     -t <account-id>.dkr.ecr.eu-central-1.amazonaws.com/hartapoliticii-crawler:latest --push ./scrapers
    ```
 3. **Roll out on EC2 via SSM** (pull `web`, recreate container, flush `/data/smarty-cache`, and invalidate CloudFront `/*`—always run `post-crawler.sh` after `web` template/CSS changes even when no DB rows changed):
    ```sh
@@ -204,3 +204,9 @@ When shipping changes to `www/`, `ingest_api/`, or `scrapers/` without CDK infra
    /opt/hartapoliticii/infra/scripts/post-crawler.sh
    ```
 4. **One-off production MariaDB commands:** `docker-db-1` does not expose `$MYSQL_ROOT_PASSWORD` inside the container environment. Fetch `$DB_ROOT_SECRET_ARN` from Secrets Manager and pass `-e MYSQL_PWD="$DB_ROOT_PASS"` to `docker exec` (same pattern as `infra/scripts/backup-db.sh`), serializing writes with `/run/hartapoliticii/db-job.lock` when modifying tables.
+
+### CDK & EC2 Update Gotchas
+
+- **`/opt/hartapoliticii` on EC2 is not a git clone:** Only `docker/` and `infra/scripts/` files are synced there (no `.git` directory). Push updated host scripts or `docker/compose.prod.yml` via SSM rather than expecting `git pull` to work.
+- **Avoid unintended EC2 stop/replacement in `HartaPoliticiiComputeStack`:** `OriginInstance` pins the public Amazon Linux 2023 `x86_64` AMI (`ami-048afc2da91bc74d1`) so unrelated stack updates do not trigger EC2 replacement when AWS publishes a newer AL2023 AMI. Always inspect `npx cdk diff` before deploying `ComputeStack`.
+- **`UserData` drift & `/run` `tmpfs` reboot caveat:** Editing `infra/scripts/user-data.sh` changes `OriginInstance.UserData`, which causes CloudFormation to stop and restart EC2 on the next `ComputeStack` deploy. Because `/run/hartapoliticii/*.env` lives on RAM `tmpfs` (wiped on stop/reboot) and there is no `Before=docker.service` boot unit calling `fetch-secrets.sh` yet, any EC2 stop/start requires re-running `/opt/hartapoliticii/infra/scripts/fetch-secrets.sh` via SSM before `docker compose` can bring containers back up. For zero-downtime live host updates, put new systemd timers in standalone idempotent scripts (such as `infra/scripts/install-crawler-timer.sh`) and attach additive IAM policies on `HartaPoliticiiEdgeStack` (such as `CrawlerEcrPullPolicy`).

@@ -8,9 +8,12 @@ RUN useradd --create-home --uid 10001 appuser
 WORKDIR /app
 
 COPY pyproject.toml ./
-COPY app ./app
+RUN mkdir -p app \
+ && pip install --no-cache-dir . \
+ && rm -rf app
 
-RUN pip install --no-cache-dir .
+COPY app ./app
+RUN pip install --no-cache-dir --no-deps .
 
 USER appuser
 

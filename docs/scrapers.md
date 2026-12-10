@@ -99,7 +99,7 @@ Legacy code in `python/src/` and `java/` is kept untouched for historical refere
 
 ## Guide for LLM Agents: Adding or Fixing a Scraper
 
-1. **Probe the upstream first:** Verify HTTP status, encoding, RSS tags (`content:encoded`, `<enclosure>`), and article HTML selectors before editing code. Respect anti-bot walls — if a site gates RSS/HTML behind a CAPTCHA or hard `403` challenge, skip it rather than attempting to bypass protections.
+1. **Probe the upstream both locally and from EC2 (`eu-central-1`):** Verify HTTP status, encoding, RSS tags (`content:encoded`, `<enclosure>`), and article HTML selectors before editing code. Romanian government domains exhibit asymmetric reachability (`cdep.ro` blocks non-EU traffic, while `gov.ro` works from residential IPs but drops TCP from AWS `eu-central-1`), so always verify reachability from the EC2 host via SSM (`curl -sS -o /dev/null -w '%{http_code}\n' --max-time 10 <url>`) before adding a source to `DEFAULT_DAILY_SOURCES`. Respect anti-bot walls — if a site gates RSS/HTML behind a CAPTCHA or hard `403` challenge, skip it rather than attempting to bypass protections.
 2. **Never add SQL or DB drivers to `scrapers/`:** If a new scraper needs a new persistence capability, design and add a clean, idempotent `/v1/*` endpoint in `ingest_api/` first, with its SQL isolated inside `ingest_api/app/repository/`.
 3. **Preserve the two-stage cached pipeline:** Always cache raw fetched article HTML under `SCRAPER_CACHE_DIR` (never inside `/workspace`, which is mounted read-only in production) and write parsed JSONL/JSON snapshots before calling the Ingest API. Keep per-host delays and bounded retries (`CachedHttpClient`).
 4. **Add offline fixture tests:** Save a minimal anonymized/trimmed HTML or RSS fixture under `scrapers/tests/fixtures/` and test parsing, NER cutoff (`"Citește și"`), caching, and API payload shape with `responses` (zero live network or DB required).
@@ -125,9 +125,12 @@ docker compose --profile crawler run --rm crawler run --all --json-summary
 INGEST_API_URL=http://127.0.0.1:8000 INGEST_API_TOKEN=local-dev-token \
   SCRAPER_CACHE_DIR=.cache/scrapers python -m scrapers run --source hotnews --dry-run
 
-# 5. Run unit tests (host python3 does not bundle pytest/pymysql/requests; use uv with network or Docker)
-uv run --project ingest_api --with pytest --with httpx pytest ingest_api/tests
-uv run --project scrapers --with pytest --with responses pytest scrapers/tests
+# 5. Clear local Smarty cache before verifying fresh news/mentions at http://localhost:8080
+rm -f www/cache/* www/templates_c/*
+
+# 6. Run unit tests (target Python 3.12 for prod parity; host python3 may be newer or lack wheels)
+uv run --python 3.12 --project ingest_api --with pytest --with httpx pytest ingest_api/tests
+uv run --python 3.12 --project scrapers --with pytest --with responses pytest scrapers/tests
 ```
 
 ## AWS Deployment & Operations
@@ -136,8 +139,8 @@ The scraper stack runs on the **existing `eu-central-1` EC2 `t3a.small`** host a
 
 ### Build & Deploy Pattern (Matches `hartapoliticii-web`)
 
-1. **Infrastructure (CDK):** `HartaPoliticiiStorageStack` provisions `hartapoliticii-ingest-api` and `hartapoliticii-crawler` ECR repositories (`maxImageCount: 5`), and `HartaPoliticiiComputeStack` grants the EC2 instance role pull access and injects their URIs into `/etc/hartapoliticii/host.env`.
-2. **Build and push immutable `linux/amd64` images:**
+1. **Infrastructure (CDK):** `HartaPoliticiiStorageStack` provisions `hartapoliticii-ingest-api` and `hartapoliticii-crawler` ECR repositories (`maxImageCount: 5`), and `HartaPoliticiiEdgeStack` attaches `CrawlerEcrPullPolicy` to the EC2 instance role (avoiding `ComputeStack` EC2 restarts). `run-crawlers.sh` derives both image URIs from `ECR_REPO_URI` in `/etc/hartapoliticii/host.env`.
+2. **Build and push immutable `linux/amd64` images** (both Dockerfiles install third-party dependencies in a separate cached layer before copying Python source so iterative cross-arch rebuilds stay fast):
    ```sh
    docker buildx build --platform linux/amd64 -t <ingest-api-ecr-uri>:latest --push ./ingest_api
    docker buildx build --platform linux/amd64 -t <crawler-ecr-uri>:latest --push ./scrapers

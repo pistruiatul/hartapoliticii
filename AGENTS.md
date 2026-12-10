@@ -53,7 +53,7 @@ open http://localhost:8080
 | `tools/` | Shell wrappers for crawlers and prod sync scripts (these refer to old prod hosts) |
 | `java/`, `python/` | Legacy offline crawlers/parsers (2004–2016). Superseded by `ingest_api/` + `scrapers/` |
 | `ingest_api/` | Internal Python 3 FastAPI service isolating MariaDB ingestion & person resolution (`/v1/*`) |
-| `scrapers/` | Standalone Python 3 news/cabinet/steno scrapers talking exclusively to `ingest_api/` (zero DB deps) |
+| `scrapers/` | Standalone Python 3 news/parliament/cabinet scrapers talking exclusively to `ingest_api/` (zero DB deps) |
 | `Vagrantfile`, `vagrant-provision.sh` | **Legacy** Ubuntu 10.04 VM setup, superseded by Docker |
 
 ## Data
@@ -64,6 +64,9 @@ open http://localhost:8080
 - `bin/db-shell` opens a MariaDB prompt (`-e "..."` and piped stdin like `cat fix.sql | bin/db-shell` both work).
 - `people_facts` preserves historical `party` rows from 2008–2016 alongside current `281/legislature = '2024'` rows. When querying a politician's current party, pick the latest `party` fact per person (`ORDER BY time_ms DESC, id DESC`), not an unfiltered `WHERE attribute = 'party'` join.
 - In `parties`, `id = 26` (`USR`) is the 2008 ethnic minority *Uniunea Sârbilor din România* (`minoritati = 1`); modern *Uniunea Salvați România* is `id = 57` (`PUSR`, `minoritati = 0`).
+- `www/person.php` dynamically `include()`s `www/mods/<what>_compact.php` for every row in `people_history`. Never insert a new `people_history.what` value unless a matching PHP module exists; store new metadata in `people_facts` instead.
+- MariaDB tables use legacy 3-byte `utf8` (`utf8mb3`), so 4-byte Unicode characters (emojis from modern headlines/APIs) must be stripped before inserts (`ingest_api/app/text.py:sanitize_utf8mb3`).
+- `ingest_api/` and `scrapers/` target **Python 3.12** inside Docker; run their `pytest` suites via Docker (or `uv --python 3.12`) rather than assuming host `python3` has compatible wheels.
 
 ## Conventions
 

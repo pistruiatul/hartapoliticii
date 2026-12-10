@@ -10,9 +10,12 @@ RUN useradd --create-home --uid 10002 appuser \
 WORKDIR /app
 
 COPY pyproject.toml ./
-COPY scrapers ./scrapers
+RUN mkdir -p scrapers \
+ && pip install --no-cache-dir . \
+ && rm -rf scrapers
 
-RUN pip install --no-cache-dir .
+COPY scrapers ./scrapers
+RUN pip install --no-cache-dir --no-deps .
 
 USER appuser
 
