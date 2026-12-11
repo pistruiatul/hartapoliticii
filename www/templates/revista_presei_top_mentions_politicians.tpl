@@ -11,6 +11,19 @@
     <a href="?name={$topPeople[c].name}">
        {$topPeople[c].display_name}
       </a>
+      {if $topPeople[c].sentiment_total > 0}
+        <div class="most_mentioned_sentiment_bar" title="{$topPeople[c].sentiment_tooltip|escape:'html'}">
+          {if $topPeople[c].sentiment_fav_pct > 0}
+            <span class="seg_pos" style="width:{$topPeople[c].sentiment_fav_pct}%"></span>
+          {/if}
+          {if $topPeople[c].sentiment_neu_pct > 0}
+            <span class="seg_neu" style="width:{$topPeople[c].sentiment_neu_pct}%"></span>
+          {/if}
+          {if $topPeople[c].sentiment_unfav_pct > 0}
+            <span class="seg_neg" style="width:{$topPeople[c].sentiment_unfav_pct}%"></span>
+          {/if}
+        </div>
+      {/if}
     </td>
     <td valign="top" width=70>
       <img valign="absmiddle" src="images/transparent.png"
@@ -27,7 +40,11 @@
     {if $SHOW_LATEST_ARTICLE}
     <td valign="top">
       <span class="small gray"><em>
-        {$topPeople[c].article_time|date_format:"%d&nbsp;%b"}
+        {if $topPeople[c].article_time|date_format:"%Y" != $smarty.now|date_format:"%Y"}
+          {$topPeople[c].article_time|date_format:"%d&nbsp;%b&nbsp;%Y"}
+        {else}
+          {$topPeople[c].article_time|date_format:"%d&nbsp;%b"}
+        {/if}
       </em></span> 
       &nbsp; <a href="{$topPeople[c].article_link}" class="black_link">
        <span class="medium">{$topPeople[c].article_title}</span>&nbsp;

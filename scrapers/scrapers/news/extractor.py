@@ -186,12 +186,15 @@ _QUALIFIER_STOP_WORDS = {
 }
 
 
-def _clean_article_text(text: str) -> str:
+def clean_article_text(text: str) -> str:
     cleaned = normalize_whitespace(text)
     m = _READ_ALSO_RE.search(cleaned)
     if m:
         cleaned = cleaned[: m.start()]
     return cleaned
+
+
+_clean_article_text = clean_article_text
 
 
 def extract_candidate_names(text: str) -> list[str]:

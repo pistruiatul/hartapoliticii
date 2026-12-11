@@ -78,6 +78,7 @@ class IngestApiClient:
                 "existing": 0,
                 "people_linked": 0,
                 "qualifiers_added": 0,
+                "texts_saved": 0,
             }
         if self._dry_run:
             logger.info("[dry-run] Would POST %d articles to /v1/news/articles", len(articles))
@@ -86,6 +87,7 @@ class IngestApiClient:
                 "existing": 0,
                 "people_linked": 0,
                 "qualifiers_added": 0,
+                "texts_saved": 0,
                 "would_submit": len(articles),
             }
         totals = {
@@ -93,19 +95,61 @@ class IngestApiClient:
             "existing": 0,
             "people_linked": 0,
             "qualifiers_added": 0,
+            "texts_saved": 0,
         }
         for idx in range(0, len(articles), 100):
             chunk = articles[idx : idx + 100]
             resp = self._session.post(
                 f"{self._base_url}/v1/news/articles",
                 json={"articles": chunk},
-                timeout=self._timeout,
+                timeout=max(self._timeout, 45),
             )
             resp.raise_for_status()
             body = resp.json()
             for k in totals:
                 totals[k] += int(body.get(k, 0))
         return totals
+
+    def get_pending_news_sentiment(
+        self,
+        limit: int = 50,
+        rubric_version: str = "v1",
+        reclassify: bool = False,
+        since_days: int = 30,
+    ) -> list[dict[str, Any]]:
+        resp = self._session.get(
+            f"{self._base_url}/v1/news/sentiment/pending",
+            params={
+                "limit": limit,
+                "rubric_version": rubric_version,
+                "reclassify": "true" if reclassify else "false",
+                "since_days": since_days,
+            },
+            timeout=max(self._timeout, 30),
+        )
+        resp.raise_for_status()
+        return list(resp.json().get("articles", []))
+
+    def upsert_news_sentiment(self, items: list[dict[str, Any]]) -> dict[str, int]:
+        if not items:
+            return {"upserted": 0}
+        if self._dry_run:
+            logger.info(
+                "[dry-run] Would POST %d sentiment judgments to /v1/news/sentiment",
+                len(items),
+            )
+            return {"upserted": 0, "would_submit": len(items)}
+        upserted = 0
+        for idx in range(0, len(items), 200):
+            chunk = items[idx : idx + 200]
+            resp = self._session.post(
+                f"{self._base_url}/v1/news/sentiment",
+                json={"items": chunk},
+                timeout=self._timeout,
+            )
+            resp.raise_for_status()
+            upserted += int(resp.json().get("upserted", 0))
+        return {"upserted": upserted}
 
     def get_declarations_cursor(
         self, source_prefix: str, check_urls: list[str] | None = None

@@ -11,6 +11,19 @@
       <a href="?name={$people[c].name}">
         {$people[c].display_name}
       </a>
+      {if $people[c].sentiment_total > 0}
+        <div class="most_mentioned_sentiment_bar" title="{$people[c].sentiment_tooltip|escape:'html'}">
+          {if $people[c].sentiment_fav_pct > 0}
+            <span class="seg_pos" style="width:{$people[c].sentiment_fav_pct}%"></span>
+          {/if}
+          {if $people[c].sentiment_neu_pct > 0}
+            <span class="seg_neu" style="width:{$people[c].sentiment_neu_pct}%"></span>
+          {/if}
+          {if $people[c].sentiment_unfav_pct > 0}
+            <span class="seg_neg" style="width:{$people[c].sentiment_unfav_pct}%"></span>
+          {/if}
+        </div>
+      {/if}
     </td>
     <td valign="middle" align="right" class="small most_mentioned_count"
         title="{$people[c].mentions} articole în ultimele 7 zile">

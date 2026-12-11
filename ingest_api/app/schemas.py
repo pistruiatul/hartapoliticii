@@ -36,6 +36,7 @@ class NewsArticleIn(BaseModel):
     published_at: datetime
     photo_url: str = ""
     place: str = Field(default="", max_length=50)
+    body_text: str = Field(default="", max_length=60000)
     person_ids: list[int] = Field(default_factory=list)
     qualifiers: list[QualifierIn] = Field(default_factory=list)
 
@@ -49,6 +50,46 @@ class NewsBatchResponse(BaseModel):
     existing: int
     people_linked: int
     qualifiers_added: int
+    texts_saved: int = 0
+
+
+class PendingSentimentPerson(BaseModel):
+    person_id: int
+    display_name: str
+
+
+class PendingSentimentArticle(BaseModel):
+    article_id: int
+    source: str
+    url: str
+    title: str
+    published_at: int
+    body_text: str
+    people: list[PendingSentimentPerson] = Field(default_factory=list)
+
+
+class NewsSentimentPendingResponse(BaseModel):
+    articles: list[PendingSentimentArticle] = Field(default_factory=list)
+
+
+class NewsSentimentItemIn(BaseModel):
+    article_id: int = Field(gt=0)
+    person_id: int = Field(gt=0)
+    sentiment: str = Field(pattern="^(favorable|neutral|unfavorable)$")
+    confidence: float = Field(ge=0.0, le=1.0)
+    prob_favorable: float = Field(ge=0.0, le=1.0)
+    prob_neutral: float = Field(ge=0.0, le=1.0)
+    prob_unfavorable: float = Field(ge=0.0, le=1.0)
+    model: str = Field(min_length=1, max_length=64)
+    rubric_version: str = Field(min_length=1, max_length=32)
+
+
+class NewsSentimentBatchRequest(BaseModel):
+    items: list[NewsSentimentItemIn] = Field(default_factory=list, max_length=1000)
+
+
+class NewsSentimentBatchResponse(BaseModel):
+    upserted: int
 
 
 class DeclarationsCursorResponse(BaseModel):

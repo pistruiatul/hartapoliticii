@@ -53,7 +53,9 @@ Upstream Sources (RSS / HTML)
 |---|---|---|
 | `GET /v1/health` | Liveness check (`SELECT 1`) and count of indexed politicians. | `people` (read-only count) |
 | `POST /v1/people/resolve` | Batch-resolves candidate names in a single call using an in-memory index loaded at startup. Returns `{matches, ambiguous, unmatched}`. | `people` (read-only) |
-| `POST /v1/news/articles` | Idempotent batch upsert of news articles, politician mentions, and appositive press qualifiers. | `news_articles`, `news_people`, `news_qualifiers` |
+| `POST /v1/news/articles` | Idempotent batch upsert of news articles, clean full article text, politician mentions, and appositive press qualifiers. | `news_articles`, `news_article_texts`, `news_people`, `news_qualifiers` |
+| `GET /v1/news/sentiment/pending` | Returns recent articles with stored text and unclassified (or stale-rubric) politician mentions. | `news_articles`, `news_article_texts`, `news_people`, `news_people_sentiment`, `people` |
+| `POST /v1/news/sentiment` | Idempotent batch upsert of per-politician favorability labels, confidence scores, and class probabilities. | `news_people_sentiment` |
 | `GET /v1/declarations/cursor` | Returns highest already-ingested stenogram session ID for a URL prefix (kept available for any future parliamentary speech source). | `people_declarations` |
 | `POST /v1/declarations` | Idempotent batch upsert of parliamentary speeches. | `people_declarations` |
 | `POST /v1/parliament/members` | Idempotent upsert of parliamentary rosters & 2024–2028 attendance/vote stats (from `281.ro` open data): matches or creates `people` (updating the live in-memory index immediately), resolves/creates `parties`, upserts `people_facts`, and registers `cdep/2024` / `senat/2024` in `people_history`. | `people`, `parties`, `people_facts`, `people_history` |
@@ -145,7 +147,7 @@ The scraper stack runs on the **existing `eu-central-1` EC2 `t3a.small`** host a
    docker buildx build --platform linux/amd64 -t <ingest-api-ecr-uri>:latest --push ./ingest_api
    docker buildx build --platform linux/amd64 -t <crawler-ecr-uri>:latest --push ./scrapers
    ```
-3. **Runtime secrets:** `infra/scripts/fetch-secrets.sh` generates `/data/ingest-api-token.env` (`0600`) once on the encrypted `/data` EBS volume (same zero-cost pattern as `/data/wp-salts.env`), writes `hp_crawler` + `INGEST_API_TOKEN` to `/run/hartapoliticii/ingest-api.env`, and writes only `INGEST_API_URL` + `INGEST_API_TOKEN` to `/run/hartapoliticii/crawler.env`.
+3. **Runtime secrets:** `infra/scripts/fetch-secrets.sh` generates `/data/ingest-api-token.env` (`0600`) once on the encrypted `/data` EBS volume (same zero-cost pattern as `/data/wp-salts.env`), writes `hp_crawler` + `INGEST_API_TOKEN` to `/run/hartapoliticii/ingest-api.env`, and writes `INGEST_API_URL`, `INGEST_API_TOKEN`, plus the optional `TYPESAFE_API_KEY` (fetched from SSM Parameter Store `/hartapoliticii/typesafe-api-key`) to `/run/hartapoliticii/crawler.env`.
 4. **Daily scheduling & locking:** `hartapoliticii-crawler.timer` runs `/opt/hartapoliticii/infra/scripts/run-crawlers.sh` once daily at `05:00 UTC` (+ up to 10m jitter, well clear of the `03:15 UTC` backup timer):
    - Acquires `flock -w 1800 /run/hartapoliticii/db-job.lock` so writes never collide with MyISAM-locking `mysqldump` backups.
    - Pulls the latest `ingest-api` and `crawler` ECR images.

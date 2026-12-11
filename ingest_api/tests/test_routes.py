@@ -14,8 +14,13 @@ from app.schemas import (
     DeclarationsCursorResponse,
     NewsArticleIn,
     NewsBatchResponse,
+    NewsSentimentBatchResponse,
+    NewsSentimentItemIn,
+    NewsSentimentPendingResponse,
     ParliamentBatchRequest,
     ParliamentBatchResponse,
+    PendingSentimentArticle,
+    PendingSentimentPerson,
 )
 from app.text import normalize_name_parts
 
@@ -27,20 +32,33 @@ class FakeDb:
 
 class FakeNewsRepo:
     def __init__(self) -> None:
-        self.seen_links: set[str] = set()
-        self.people_links: set[tuple[str, int]] = set()
+        self.seen_links: dict[str, int] = {}
+        self.articles: dict[int, NewsArticleIn] = {}
+        self.texts: dict[int, str] = {}
+        self.people_links: set[tuple[int, int]] = set()
         self.qualifiers: set[tuple[str, str]] = set()
+        self.sentiments: dict[tuple[int, int], NewsSentimentItemIn] = {}
+        self._next_id = 100
 
     def upsert_batch(self, articles: list[NewsArticleIn]) -> NewsBatchResponse:
-        inserted = existing = people_linked = qualifiers_added = 0
+        inserted = existing = people_linked = qualifiers_added = texts_saved = 0
         for art in articles:
             if art.url in self.seen_links:
+                aid = self.seen_links[art.url]
                 existing += 1
             else:
-                self.seen_links.add(art.url)
+                self._next_id += 1
+                aid = self._next_id
+                self.seen_links[art.url] = aid
+                self.articles[aid] = art
                 inserted += 1
+            if art.body_text.strip():
+                prev = self.texts.get(aid, "")
+                if len(art.body_text.strip()) > len(prev):
+                    self.texts[aid] = art.body_text.strip()
+                    texts_saved += 1
             for pid in set(art.person_ids):
-                key = (art.url, pid)
+                key = (aid, pid)
                 if key not in self.people_links:
                     self.people_links.add(key)
                     people_linked += 1
@@ -54,7 +72,50 @@ class FakeNewsRepo:
             existing=existing,
             people_linked=people_linked,
             qualifiers_added=qualifiers_added,
+            texts_saved=texts_saved,
         )
+
+    def get_pending_sentiment(
+        self,
+        limit: int = 50,
+        rubric_version: str = "v1",
+        reclassify: bool = False,
+        since_days: int = 30,
+    ) -> NewsSentimentPendingResponse:
+        pending: list[PendingSentimentArticle] = []
+        for aid, art in sorted(self.articles.items(), reverse=True):
+            body = self.texts.get(aid, "")
+            if not body:
+                continue
+            people = []
+            for p_aid, pid in sorted(self.people_links):
+                if p_aid != aid:
+                    continue
+                existing = self.sentiments.get((aid, pid))
+                if existing is None or (reclassify and existing.rubric_version != rubric_version):
+                    people.append(PendingSentimentPerson(person_id=pid, display_name=f"Person {pid}"))
+            if people:
+                pending.append(
+                    PendingSentimentArticle(
+                        article_id=aid,
+                        source=art.source,
+                        url=art.url,
+                        title=art.title,
+                        published_at=int(art.published_at.timestamp()),
+                        body_text=body,
+                        people=people,
+                    )
+                )
+            if len(pending) >= limit:
+                break
+        return NewsSentimentPendingResponse(articles=pending)
+
+    def upsert_sentiment_batch(
+        self, items: list[NewsSentimentItemIn]
+    ) -> NewsSentimentBatchResponse:
+        for item in items:
+            self.sentiments[(item.article_id, item.person_id)] = item
+        return NewsSentimentBatchResponse(upserted=len(items))
 
 
 class FakeDeclarationsRepo:
@@ -196,6 +257,7 @@ def test_people_news_declarations_cabinet_roundtrip():
                 "title": "Test știre",
                 "published_at": datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc).isoformat(),
                 "photo_url": "https://hotnews.ro/img.jpg",
+                "body_text": "Alexandru Nazare, ministrul finanțelor, a anunțat reducerea deficitului.",
                 "person_ids": [3200],
                 "qualifiers": [
                     {
@@ -214,6 +276,7 @@ def test_people_news_declarations_cabinet_roundtrip():
         "existing": 0,
         "people_linked": 1,
         "qualifiers_added": 1,
+        "texts_saved": 1,
     }
     # Idempotent retry
     r2 = client.post("/v1/news/articles", headers=hdr, json=payload)
@@ -223,7 +286,49 @@ def test_people_news_declarations_cabinet_roundtrip():
         "existing": 1,
         "people_linked": 0,
         "qualifiers_added": 0,
+        "texts_saved": 0,
     }
+
+    # Pending sentiment should list the newly ingested article & person.
+    rp_sent = client.get("/v1/news/sentiment/pending", headers=hdr)
+    assert rp_sent.status_code == 200
+    pending_articles = rp_sent.json()["articles"]
+    assert len(pending_articles) == 1
+    aid = pending_articles[0]["article_id"]
+    assert pending_articles[0]["people"] == [{"person_id": 3200, "display_name": "Person 3200"}]
+
+    # Upsert sentiment classification.
+    rs = client.post(
+        "/v1/news/sentiment",
+        headers=hdr,
+        json={
+            "items": [
+                {
+                    "article_id": aid,
+                    "person_id": 3200,
+                    "sentiment": "favorable",
+                    "confidence": 0.87,
+                    "prob_favorable": 0.87,
+                    "prob_neutral": 0.11,
+                    "prob_unfavorable": 0.02,
+                    "model": "jev-1.14.0",
+                    "rubric_version": "v1",
+                }
+            ]
+        },
+    )
+    assert rs.status_code == 200
+    assert rs.json() == {"upserted": 1}
+
+    # Pending sentiment should now be empty for v1, but non-empty if reclassifying to v2.
+    assert client.get("/v1/news/sentiment/pending", headers=hdr).json()["articles"] == []
+    reclass = client.get(
+        "/v1/news/sentiment/pending",
+        headers=hdr,
+        params={"rubric_version": "v2", "reclassify": "true"},
+    )
+    assert reclass.status_code == 200
+    assert len(reclass.json()["articles"]) == 1
 
     rc = client.get(
         "/v1/declarations/cursor",

@@ -82,6 +82,8 @@ def test_hotnews_fetch_cache_resolve_ingest(tmp_path: Path):
     assert art["source"] == "hotnews"
     assert art["photo_url"] == "https://hotnews.ro/wp-content/uploads/2026/12/nazare.jpg"
     assert art["person_ids"] == [379, 3200]
+    assert "Alexandru Nazare" in art["body_text"]
+    assert "Citește și" not in art["body_text"]
     assert post_call.request.headers["Authorization"] == "Bearer secret"
 
     # Second run must hit HTML disk cache (0 network fetches for article HTML).

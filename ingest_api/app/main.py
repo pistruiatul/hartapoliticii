@@ -25,12 +25,14 @@ def build_repository_bundle(settings: Settings) -> RepositoryBundle:
     db = Database(settings)
     people_repo = PeopleRepository(db)
     people_index = people_repo.load_index()
+    news_repo = NewsRepository(db)
+    news_repo.ensure_schema()
     logger.info("Loaded %d people into in-memory resolution index", len(people_index))
     return RepositoryBundle(
         db=db,
         people_index=people_index,
         people_repo=people_repo,
-        news_repo=NewsRepository(db),
+        news_repo=news_repo,
         declarations_repo=DeclarationsRepository(db),
         cabinet_repo=CabinetRepository(db),
         parliament_repo=ParliamentRepository(db),

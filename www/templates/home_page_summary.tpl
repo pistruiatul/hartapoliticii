@@ -94,7 +94,7 @@
       </div>
 
       <div class="home_news_section">
-        {include file="news_list_wide.tpl" news=$news}
+        {include file="news_list_wide.tpl" news=$news show_sentiment=true}
       </div>
 
       <div class="home_news_more">
