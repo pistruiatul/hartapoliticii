@@ -69,6 +69,7 @@ open http://localhost:8080
 - `www/person.php` dynamically `include()`s `www/mods/<what>_compact.php` for every row in `people_history`. Never insert a new `people_history.what` value unless a matching PHP module exists; store new metadata in `people_facts` instead.
 - MariaDB tables use legacy 3-byte `utf8` (`utf8mb3`), so 4-byte Unicode characters (emojis from modern headlines/APIs) must be stripped before inserts (`ingest_api/app/text.py:sanitize_utf8mb3`).
 - `ingest_api/` and `scrapers/` target **Python 3.12** inside Docker; run their `pytest` suites via Docker (or `uv --python 3.12`) rather than assuming host `python3` has compatible wheels.
+- Per-politician news sentiment is classified via TypeSafe AI **JEV** (`POST /v1/systemone`, `jev-latest`) from clean article text stored internally in `news_article_texts` and persisted to `news_people_sentiment` (UI gated at `confidence >= 0.65`). See **[docs/sentiment-analysis.md](docs/sentiment-analysis.md)** for the domain rubric, calibration workflow, and UI/cache gotchas.
 
 ## Conventions
 
@@ -80,4 +81,4 @@ open http://localhost:8080
 
 ## More docs
 
-See [docs/](docs/README.md).
+See [docs/](docs/README.md) — in particular [docs/scrapers.md](docs/scrapers.md), [docs/sentiment-analysis.md](docs/sentiment-analysis.md), [docs/votes-and-attendance.md](docs/votes-and-attendance.md), and [docs/aws-deployment.md](docs/aws-deployment.md).
