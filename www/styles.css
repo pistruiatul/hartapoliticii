@@ -451,48 +451,67 @@ body {
   padding: 2px 7px;
   margin-right: 5px;
   margin-bottom: 4px;
+}
+
+.mentions_block .news_list_mention {
   background-color: #f4f5f6;
   border-color: #dcdfe3;
 }
 
-.home_news_section .news_list_mention:hover {
+.mentions_block .news_list_mention:hover {
   background-color: #eaedf0;
   border-color: #c5cbd3;
 }
 
-.home_news_section .news_list_mention a {
+.mentions_block .news_list_mention a {
   color: #495057;
 }
 
-.home_news_section .news_list_mention.sentiment_favorable {
+.mentions_block .news_list_mention.highlight {
+  background-color: #eceff2;
+  border-color: #a9b2bc;
+  font-weight: bold;
+}
+
+.mentions_block .news_list_mention.sentiment_favorable {
   background-color: #edf7ee;
   border-color: #b5dfb8;
 }
 
-.home_news_section .news_list_mention.sentiment_favorable:hover {
+.mentions_block .news_list_mention.sentiment_favorable:hover {
   background-color: #dff2e1;
   border-color: #93cf98;
 }
 
-.home_news_section .news_list_mention.sentiment_favorable a {
+.mentions_block .news_list_mention.sentiment_favorable a {
   color: #246b2c;
 }
 
-.home_news_section .news_list_mention.sentiment_unfavorable {
+.mentions_block .news_list_mention.sentiment_favorable.highlight {
+  background-color: #e3f4e5;
+  border-color: #6bb570;
+}
+
+.mentions_block .news_list_mention.sentiment_unfavorable {
   background-color: #fdf1f1;
   border-color: #ebbebe;
 }
 
-.home_news_section .news_list_mention.sentiment_unfavorable:hover {
+.mentions_block .news_list_mention.sentiment_unfavorable:hover {
   background-color: #fae2e2;
   border-color: #de9c9c;
 }
 
-.home_news_section .news_list_mention.sentiment_unfavorable a {
+.mentions_block .news_list_mention.sentiment_unfavorable a {
   color: #8f2424;
 }
 
-.home_news_section .mention_sentiment {
+.mentions_block .news_list_mention.sentiment_unfavorable.highlight {
+  background-color: #fbe6e6;
+  border-color: #d67a7a;
+}
+
+.mentions_block .mention_sentiment {
   display: inline-block;
   margin-left: 4px;
   font-weight: bold;
@@ -501,11 +520,11 @@ body {
   cursor: help;
 }
 
-.home_news_section .mention_sentiment_pos {
+.mentions_block .mention_sentiment_pos {
   color: #1b7f37;
 }
 
-.home_news_section .mention_sentiment_neg {
+.mentions_block .mention_sentiment_neg {
   color: #c62828;
 }
 
