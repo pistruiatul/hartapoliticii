@@ -129,6 +129,7 @@ function search($name, $is_autocomplete = false, $limit = null) {
   $cleanName = implode(' ', Person::addNameToAllNames($parts, $name));
   $matches = array();
   $scores = array();
+  $ids = array();
 
   if (count($people)) {
     foreach ($people as $key => $person) {
@@ -142,8 +143,11 @@ function search($name, $is_autocomplete = false, $limit = null) {
 
         $matches[] = $person;
         $scores[] = $score;
-        array_multisort($scores, SORT_ASC, SORT_NUMERIC, $matches);
+        $ids[] = (int)$person->id;
       }
+    }
+    if (count($matches) > 1) {
+      array_multisort($scores, SORT_ASC, SORT_NUMERIC, $ids, SORT_ASC, SORT_NUMERIC, $matches);
     }
   }
   return $limit == null ? $matches : array_slice($matches, 0, $limit);

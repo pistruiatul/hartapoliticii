@@ -6,7 +6,8 @@ FROM php:5.6-apache@sha256:95f5e2cf93f20c1cd5199f9be5e28097c0317086c4f3492bf33a7
 
 # Only mysql and mysqli are needed (mbstring and getimagesize() are built into php:5.6-apache,
 # and gd is unused after stripping header-img.php). Uses built-in mysqlnd with zero apt installs.
-RUN docker-php-ext-install -j1 mysql mysqli
+RUN docker-php-ext-install -j1 mysql mysqli \
+ && docker-php-ext-enable opcache
 
 COPY docker/web/php.prod.ini /usr/local/etc/php/conf.d/hartapoliticii.ini
 COPY docker/web/apache-prod.conf /etc/apache2/conf-available/hartapoliticii-prod.conf

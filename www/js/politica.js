@@ -55,13 +55,49 @@ $(document).ready(function() {
  * box for the search box in the header of the site.
  */
 hpol.initAutocompleteHandler = function() {
+  var cache = {};
+  var activeXhr = null;
+
   $('#search_form').autocomplete({
-    source: "api/search.php?limit=10&api_key=hackathon&autocomplete=true",
+    delay: 120,
     minLength: 2,
-    dataType: "json",
+    source: function(request, response) {
+      var term = $.trim(request.term).toLowerCase();
+      if (term.length < 2) {
+        response([]);
+        return;
+      }
+      if (Object.prototype.hasOwnProperty.call(cache, term)) {
+        response(cache[term]);
+        return;
+      }
+      if (activeXhr && activeXhr.readyState !== 4) {
+        activeXhr.abort();
+      }
+      activeXhr = $.ajax({
+        url: "/api/search.php",
+        dataType: "json",
+        data: {
+          limit: 10,
+          autocomplete: "true",
+          term: term
+        },
+        success: function(data) {
+          cache[term] = data;
+          response(data);
+        },
+        error: function() {
+          response([]);
+        }
+      });
+    },
     select: function(event, ui) {
-      // Picked a candidate, redirect to /?cid=9&id=3393
-      document.location.href = "/?cid=9&id=" + ui.item.id;
+      // Picked a candidate, redirect directly to /?name=... (skipping /?cid=9&id=... 302).
+      if (ui.item.url_name) {
+        document.location.href = "/?name=" + ui.item.url_name;
+      } else {
+        document.location.href = "/?cid=9&id=" + ui.item.id;
+      }
 
       $(this).val(ui.item.name);
       return false;
