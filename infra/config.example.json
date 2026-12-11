@@ -4,5 +4,6 @@
   "cloudfrontPrefixListId": "pl-a3a144ca",
   "monthlyBudgetUsd": 50,
   "wafSqliBlockMode": true,
+  "blockedCountries": ["CN"],
   "alertEmail": "replace-with-your-email@example.com"
 }

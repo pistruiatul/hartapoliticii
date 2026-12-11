@@ -11,6 +11,7 @@ The code is a legacy LAMP app, last actively developed 2012–2016.
 - **Don't edit vendored code** unless that's the explicit task: WordPress 3.2.1 (`www/wp-*.php`, `www/wp-admin/`, `www/wp-includes/`), Smarty 2.6.26 (`www/smarty/`) and ClickHeat (`www/clickheat/`).
 - **The DB is MySQL 5.5-era**: mostly MyISAM, `utf8`, zero dates. It needs a permissive `sql_mode`.
 - **Never commit secrets or real data.** `www/secret/` (DB credentials) and `db/dumps/` are gitignored.
+- **All infrastructure changes must be infra-as-code (CDK), never by hand.** Any AWS resource or configuration change (CloudFront, WAF, Route 53, EC2, S3, ECR, IAM, Secrets Manager, CloudWatch Logs, Budgets) must be made in `infra/` and deployed via `cdk deploy`—never edited manually in the AWS Console or mutated ad-hoc with AWS CLI commands.
 
 ## Running locally
 
@@ -54,6 +55,7 @@ open http://localhost:8080
 | `java/`, `python/` | Legacy offline crawlers/parsers (2004–2016). Superseded by `ingest_api/` + `scrapers/` |
 | `ingest_api/` | Internal Python 3 FastAPI service isolating MariaDB ingestion & person resolution (`/v1/*`) |
 | `scrapers/` | Standalone Python 3 news/parliament/cabinet scrapers talking exclusively to `ingest_api/` (zero DB deps) |
+| `infra/` | AWS CDK v2 TypeScript stacks (sole source of truth for all AWS infrastructure) |
 | `Vagrantfile`, `vagrant-provision.sh` | **Legacy** Ubuntu 10.04 VM setup, superseded by Docker |
 
 ## Data

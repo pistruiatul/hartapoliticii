@@ -8,6 +8,7 @@ export interface AppConfig {
   readonly cloudfrontPrefixListId: string;
   readonly monthlyBudgetUsd: number;
   readonly wafSqliBlockMode: boolean;
+  readonly blockedCountries: readonly string[];
   readonly alertEmail?: string;
 }
 
@@ -17,6 +18,7 @@ interface LocalConfigFile {
   readonly cloudfrontPrefixListId?: string;
   readonly monthlyBudgetUsd?: number;
   readonly wafSqliBlockMode?: boolean;
+  readonly blockedCountries?: readonly string[];
   readonly alertEmail?: string;
 }
 
@@ -28,6 +30,8 @@ const DEFAULTS: AppConfig = {
   monthlyBudgetUsd: 40,
   // Block SQLi probes at the edge (verified against live WAF logs; override to false in config.local.json if debugging).
   wafSqliBlockMode: true,
+  // CloudFront native geographic denylist (evaluated before WAF at $0/mo; override in config.local.json if needed).
+  blockedCountries: ['CN'],
 };
 
 function readLocalConfig(): LocalConfigFile {
@@ -92,6 +96,7 @@ export function loadConfig(app: cdk.App): AppConfig {
       readContextBoolean(app, 'wafSqliBlockMode') ??
       local.wafSqliBlockMode ??
       DEFAULTS.wafSqliBlockMode,
+    blockedCountries: local.blockedCountries ?? DEFAULTS.blockedCountries,
     alertEmail,
   };
 }
