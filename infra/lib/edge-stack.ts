@@ -24,6 +24,7 @@ export interface EdgeStackProps extends cdk.StackProps {
   readonly instanceRole: iam.IRole;
   readonly ingestApiRepository: ecr.IRepository;
   readonly crawlerRepository: ecr.IRepository;
+  readonly blockedCountries: readonly string[];
   readonly monthlyBudgetUsd: number;
   readonly alertEmail?: string;
 }
@@ -36,7 +37,7 @@ export class EdgeStack extends cdk.Stack {
 
     const readOnlyGuardFn = new cloudfront.Function(this, 'ReadOnlyGuardFunction', {
       runtime: cloudfront.FunctionRuntime.JS_2_0,
-      comment: 'Enforce GET/HEAD allowlist, normalize guard, www->apex 301, and query filtering',
+      comment: 'Enforce bot/proxy blocks, GET/HEAD allowlist, normalize guard, www->apex 301, and query filtering',
       code: cloudfront.FunctionCode.fromFile({
         filePath: path.join(__dirname, 'cloudfront-fn', 'read-only-guard.js'),
       }),
@@ -113,6 +114,10 @@ export class EdgeStack extends cdk.Stack {
       domainNames: [props.domainName, `www.${props.domainName}`],
       certificate: props.certificate,
       webAclId: props.webAclArn,
+      geoRestriction:
+        props.blockedCountries.length > 0
+          ? cloudfront.GeoRestriction.denylist(...props.blockedCountries)
+          : undefined,
       priceClass: cloudfront.PriceClass.PRICE_CLASS_100,
       httpVersion: cloudfront.HttpVersion.HTTP2_AND_3,
       minimumProtocolVersion: cloudfront.SecurityPolicyProtocol.TLS_V1_2_2021,

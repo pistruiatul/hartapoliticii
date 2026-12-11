@@ -1,5 +1,6 @@
-// CloudFront Function (JS 2.0): read-only edge guard, strict path allowlist,
-// URI normalization rejection, www -> apex canonical redirect, and query-string filtering.
+// CloudFront Function (JS 2.0): read-only edge guard, targeted bot/proxy blocking,
+// strict path allowlist, URI normalization rejection, www -> apex canonical redirect,
+// and query-string filtering.
 // Uses plain lookup objects (not Set/Map) for guaranteed CloudFront Functions JS 2.0 compatibility.
 
 const HTML_ALLOWED_PARAMS = {
@@ -108,11 +109,45 @@ function isAllowedStatic(uri) {
   return false;
 }
 
+const BLOCKED_EXACT_UAS = {
+  // Malformed Chrome/120 scanner UA (missing AppleWebKit/Safari tokens; probes anti-censorship/logo paths).
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0.0.0': true,
+};
+
+const BLOCKED_UA_SUBSTRINGS = [
+  'baiduspider',
+  'bytespider',
+];
+
+function isBlockedBotRequest(headers) {
+  // Tencent AI residential proxy middleware (NetNut) leaks this internal header globally.
+  if (hasOwn(headers, 'reqkeyproxyinfo')) {
+    return true;
+  }
+  const ua = headers['user-agent'] ? headers['user-agent'].value : '';
+  if (hasOwn(BLOCKED_EXACT_UAS, ua)) {
+    return true;
+  }
+  const lowerUa = ua.toLowerCase();
+  for (let i = 0; i < BLOCKED_UA_SUBSTRINGS.length; i++) {
+    if (lowerUa.includes(BLOCKED_UA_SUBSTRINGS[i])) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function handler(event) {
   const request = event.request;
+  const headers = request.headers;
   const method = request.method;
   const uri = request.uri;
-  const hostHeader = request.headers.host ? request.headers.host.value.toLowerCase() : '';
+  const hostHeader = headers.host ? headers.host.value.toLowerCase() : '';
+
+  // 0. Drop known abusive scrapers / leaked residential-proxy bots before redirect or origin lookup.
+  if (isBlockedBotRequest(headers)) {
+    return deny(403, 'Forbidden');
+  }
 
   // 1. Canonical redirect: www.<domain> -> https://<domain>
   if (hostHeader.startsWith('www.')) {
