@@ -59,6 +59,8 @@ services:
       INGEST_API_TOKEN: ${INGEST_API_TOKEN:-local-dev-token}
       SCRAPER_CACHE_DIR: /data/crawler-cache
       SCRAPER_IMAGES_DIR: /data/images
+      TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:-}
+      TYPESAFE_MODEL: ${TYPESAFE_MODEL:-jev-latest}
     volumes:
       - crawler_cache:/data/crawler-cache
       - ./www/images:/data/images:rw

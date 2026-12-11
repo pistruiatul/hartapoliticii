@@ -6,6 +6,7 @@ $t = new Smarty();
 // Show the guys that show up most in the news.
 $list = getMostPresentInNews(200);
 $list = newsAddPreviousWeekToList($list);
+$list = newsAddSentimentSummaryToList($list);
 $list = newsAddMostRecentArticle($list);
 
 $t->assign('numArticles', countAllMostRecentNews(7));

@@ -12,7 +12,11 @@ from dateutil import parser as dateutil_parser
 from scrapers.common.api_client import IngestApiClient
 from scrapers.common.http_cache import CachedHttpClient
 from scrapers.common.text import html_to_plain_text, normalize_whitespace
-from scrapers.news.extractor import extract_candidate_names, extract_qualifiers
+from scrapers.news.extractor import (
+    clean_article_text,
+    extract_candidate_names,
+    extract_qualifiers,
+)
 
 logger = logging.getLogger("scrapers.news")
 
@@ -39,6 +43,7 @@ class ParsedArticle:
     published_at: datetime
     photo_url: str
     body_text: str
+    stored_body: str = ""
 
 
 def _parse_pub_date(raw: str) -> datetime:
@@ -210,6 +215,7 @@ def run_rss_source(
         combined_text = " ".join(
             part for part in (item["title"], item["description"], body_text) if part
         )
+        stored_body = clean_article_text(body_text or item["description"] or item["title"])[:50000]
         parsed_articles.append(
             ParsedArticle(
                 source=cfg.db_source,
@@ -218,6 +224,7 @@ def run_rss_source(
                 published_at=item["published_at"],
                 photo_url=photo_url,
                 body_text=combined_text,
+                stored_body=stored_body,
             )
         )
 
@@ -257,6 +264,7 @@ def run_rss_source(
                 "published_at": art.published_at.isoformat(),
                 "photo_url": art.photo_url,
                 "place": "",
+                "body_text": art.stored_body or clean_article_text(art.body_text)[:50000],
                 "person_ids": matched_ids,
                 "qualifiers": qualifier_payloads,
             }

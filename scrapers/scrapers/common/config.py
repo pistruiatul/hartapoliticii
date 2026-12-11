@@ -12,6 +12,11 @@ class ScraperConfig:
     timeout_seconds: int
     delay_seconds: float
     user_agent: str
+    typesafe_api_key: str = ""
+    typesafe_api_url: str = "https://api.typesafe.ai/v1/systemone"
+    typesafe_model: str = "jev-latest"
+    sentiment_rubric_version: str = "v1"
+    sentiment_batch_limit: int = 100
 
     @classmethod
     def from_env(cls) -> "ScraperConfig":
@@ -29,5 +34,16 @@ class ScraperConfig:
             user_agent=os.environ.get(
                 "SCRAPER_USER_AGENT",
                 "Mozilla/5.0 (compatible; HartaPoliticiiBot/2.0; +https://hartapoliticii.ro)",
+            ),
+            typesafe_api_key=os.environ.get("TYPESAFE_API_KEY", "").strip(),
+            typesafe_api_url=os.environ.get(
+                "TYPESAFE_API_URL", "https://api.typesafe.ai/v1/systemone"
+            ).strip(),
+            typesafe_model=os.environ.get("TYPESAFE_MODEL", "jev-latest").strip(),
+            sentiment_rubric_version=os.environ.get(
+                "SENTIMENT_RUBRIC_VERSION", "v1"
+            ).strip(),
+            sentiment_batch_limit=int(
+                os.environ.get("SENTIMENT_BATCH_LIMIT", "100")
             ),
         )

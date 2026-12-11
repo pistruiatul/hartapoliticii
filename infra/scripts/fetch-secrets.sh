@@ -74,13 +74,23 @@ EOF
   cat /data/ingest-api-token.env
 } > /run/hartapoliticii/ingest-api.env
 
-# 5. Crawler container (internet egress) receives ONLY the internal API URL and bearer token (zero DB creds).
+# 5. Crawler container (internet egress) receives ONLY the internal API URL, bearer token,
+#    and optional TypeSafe AI JEV key (zero DB creds).
+TYPESAFE_API_KEY="$(aws ssm get-parameter \
+  --region "$AWS_REGION" \
+  --name /hartapoliticii/typesafe-api-key \
+  --with-decryption \
+  --query Parameter.Value \
+  --output text 2>/dev/null || true)"
 {
   cat <<EOF
 INGEST_API_URL=http://ingest-api:8000
 SCRAPER_CACHE_DIR=/data/crawler-cache
 SCRAPER_IMAGES_DIR=/data/images
 EOF
+  if [ -n "$TYPESAFE_API_KEY" ]; then
+    printf 'TYPESAFE_API_KEY=%s\n' "$TYPESAFE_API_KEY"
+  fi
   cat /data/ingest-api-token.env
 } > /run/hartapoliticii/crawler.env
 

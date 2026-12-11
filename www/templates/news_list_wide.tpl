@@ -7,7 +7,11 @@
     <td valign="top" class="news_date_col">
       <span class="small">
         <em>{$news[n].time|date_format:"%e&nbsp;%b"}</em><br>
-        <em><span class="news_time_hour">{$news[n].time|date_format:"%H:%M"}</span></em>
+        {if $news[n].time|date_format:"%Y" != $smarty.now|date_format:"%Y"}
+          <em><span class="news_time_year">{$news[n].time|date_format:"%Y"}</span></em>
+        {else}
+          <em><span class="news_time_hour">{$news[n].time|date_format:"%H:%M"}</span></em>
+        {/if}
       </span>
     </td>
 
@@ -35,7 +39,8 @@
         {include file="news_list_mentions_block.tpl"
             people=$news[n].people
             news_id=$news[n].id
-            above_six=$news[n].above_six}
+            above_six=$news[n].above_six
+            show_sentiment=$show_sentiment}
 
       </div>
     </td>

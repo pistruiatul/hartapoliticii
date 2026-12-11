@@ -20,6 +20,7 @@ if ($uid > 0 || !$t->is_cached('home_page_summary.tpl', $uid)) {
   // Show the guys that show up most in the news.
   $list = getMostPresentInNews(10, NULL, NULL, NULL, NULL, NULL);
   $list = newsAddPreviousWeekToList($list, NULL, '%');
+  $list = newsAddSentimentSummaryToList($list);
   $t->assign('topPeople', $list);
 
   if ($uid > 0) {
@@ -27,6 +28,7 @@ if ($uid > 0 || !$t->is_cached('home_page_summary.tpl', $uid)) {
     $followList = getMostPresentInNews(10, NULL, NULL, NULL,
                                        followedPeopleIdsAsArray(), NULL);
     $followList = newsAddPreviousWeekToList($followList, NULL, '%');
+    $followList = newsAddSentimentSummaryToList($followList);
   } else {
     $followList = array();
   }

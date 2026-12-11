@@ -103,6 +103,98 @@ function newsAddPreviousWeekToList($list, $what = NULL, $source = 'mediafax') {
 
 
 /**
+ * Adds 7-day average sentiment breakdown (favorable / neutral / unfavorable)
+ * to a list of people produced by getMostPresentInNews().
+ * @param $list
+ * @param $tstart
+ * @param $tend
+ * @return Array
+ */
+function newsAddSentimentSummaryToList($list, $tstart = NULL, $tend = NULL) {
+  if (count($list) == 0) {
+    return $list;
+  }
+
+  if ($tstart == NULL && $tend == NULL) {
+    $tend = time() + 60 * 60 * 8;
+    $tstart = time() - 60 * 60 * 24 * 7;
+  } else {
+    $tstart = (int)$tstart;
+    $tend = (int)$tend;
+  }
+
+  $ids = array();
+  for ($i = 0; $i < sizeof($list); $i++) {
+    $ids[] = (int)$list[$i]['idperson'];
+  }
+  $set = implode(',', $ids);
+
+  $sql = "
+    SELECT
+      s.idperson,
+      COUNT(*) AS total,
+      SUM(CASE WHEN s.sentiment = 'favorable' AND s.confidence >= 0.65 THEN 1 ELSE 0 END) AS fav,
+      SUM(CASE WHEN s.sentiment = 'unfavorable' AND s.confidence >= 0.65 THEN 1 ELSE 0 END) AS unfav
+    FROM news_people_sentiment AS s
+    INNER JOIN news_articles AS a ON a.id = s.idarticle
+    WHERE s.idperson IN ({$set})
+      AND a.time > {$tstart}
+      AND a.time < {$tend}
+      AND a.source != 'ugc'
+    GROUP BY s.idperson
+  ";
+
+  $res = mysql_query($sql);
+  $byId = array();
+  if ($res) {
+    while ($r = mysql_fetch_array($res)) {
+      $byId[(int)$r['idperson']] = $r;
+    }
+  }
+
+  for ($i = 0; $i < sizeof($list); $i++) {
+    $pid = (int)$list[$i]['idperson'];
+    if (!isset($byId[$pid]) || (int)$byId[$pid]['total'] <= 0) {
+      $list[$i]['sentiment_total'] = 0;
+      continue;
+    }
+
+    $total = (int)$byId[$pid]['total'];
+    $fav = (int)$byId[$pid]['fav'];
+    $unfav = (int)$byId[$pid]['unfav'];
+    $neu = $total - $fav - $unfav;
+    if ($neu < 0) {
+      $neu = 0;
+    }
+
+    $favPct = (int)round(($fav * 100.0) / $total);
+    $unfavPct = (int)round(($unfav * 100.0) / $total);
+    if ($favPct + $unfavPct > 100) {
+      $unfavPct = 100 - $favPct;
+    }
+    $neuPct = 100 - $favPct - $unfavPct;
+
+    $artWord = ($total == 1) ? 'articol analizat' : 'articole analizate';
+    $favWord = ($fav == 1) ? 'favorabil' : 'favorabile';
+    $neuWord = ($neu == 1) ? 'neutru' : 'neutre';
+    $unfavWord = ($unfav == 1) ? 'defavorabil' : 'defavorabile';
+
+    $list[$i]['sentiment_total'] = $total;
+    $list[$i]['sentiment_fav'] = $fav;
+    $list[$i]['sentiment_neu'] = $neu;
+    $list[$i]['sentiment_unfav'] = $unfav;
+    $list[$i]['sentiment_fav_pct'] = $favPct;
+    $list[$i]['sentiment_neu_pct'] = $neuPct;
+    $list[$i]['sentiment_unfav_pct'] = $unfavPct;
+    $list[$i]['sentiment_tooltip'] =
+        "Sentiment (7 zile, {$total} {$artWord}): " .
+        "{$fav} {$favWord}, {$neu} {$neuWord}, {$unfav} {$unfavWord}";
+  }
+  return $list;
+}
+
+
+/**
  * Given a list of people produced by getMostPresentInNews, also add the
  * information about where they were last week.
  * @param $list
@@ -359,17 +451,37 @@ function countAllMostRecentNews($days, $source = 'mediafax') {
 function getPeopleForNewsId($id, $highlight_ids=NULL) {
   global $followPeopleHashById;
 
+  $aid = (int)$id;
   $s = mysql_query("
-    SELECT idperson, name, display_name
+    SELECT p.idperson, people.name, people.display_name,
+           s.sentiment, s.confidence
     FROM news_people AS p
     LEFT JOIN people ON people.id = p.idperson
-    WHERE idarticle={$id}");
+    LEFT JOIN news_people_sentiment AS s
+      ON s.idarticle = p.idarticle AND s.idperson = p.idperson
+    WHERE p.idarticle={$aid}");
+
+  if (!$s) {
+    $s = mysql_query("
+      SELECT p.idperson, people.name, people.display_name
+      FROM news_people AS p
+      LEFT JOIN people ON people.id = p.idperson
+      WHERE p.idarticle={$aid}");
+  }
 
   $res = array();
-  while($r = mysql_fetch_array($s)) {
+  while($s && $r = mysql_fetch_array($s)) {
     $r['name'] = str_replace(' ', '+', $r['name']);
 
-    $r['following'] = array_key_exists($r['idperson'], $followPeopleHashById);
+    $r['sentiment_display'] = '';
+    if (isset($r['sentiment']) && isset($r['confidence']) && (float)$r['confidence'] >= 0.65) {
+      if ($r['sentiment'] == 'favorable' || $r['sentiment'] == 'unfavorable') {
+        $r['sentiment_display'] = $r['sentiment'];
+      }
+    }
+
+    $r['following'] = is_array($followPeopleHashById) &&
+        array_key_exists($r['idperson'], $followPeopleHashById);
     if ($highlight_ids) {
       $r['highlight'] = in_array($r['idperson'], $highlight_ids);
     }
