@@ -39,8 +39,7 @@
         {include file="news_list_mentions_block.tpl"
             people=$news[n].people
             news_id=$news[n].id
-            above_six=$news[n].above_six
-            show_sentiment=$show_sentiment}
+            above_six=$news[n].above_six}
 
       </div>
     </td>
