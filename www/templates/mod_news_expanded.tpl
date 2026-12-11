@@ -55,7 +55,9 @@
   </div>
   {if $prev>=0}
 	  <a href="?name={$name}&exp=news&start={$prev}">prev page</a>
-	  &nbsp;/&nbsp;
+	  {if $has_next}&nbsp;/&nbsp;{/if}
   {/if}
-  <a href="?name={$name}&exp=news&start={$next}">next page</a>
+  {if $has_next}
+	  <a href="?name={$name}&exp=news&start={$next}">next page</a>
+  {/if}
 {/if}
