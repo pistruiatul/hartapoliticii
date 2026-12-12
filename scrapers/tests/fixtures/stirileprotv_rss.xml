@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Știrile ProTV</title>
+    <item>
+      <title>Horoscopul zilei de azi</title>
+      <link>https://stirileprotv.ro/stiri/horoscop/horoscop-zilei.html</link>
+      <pubDate>Fri, 11 Dec 2026 20:14:08 +0000</pubDate>
+      <category>Horoscop cu Neti Sandu</category>
+      <description>Previziuni astrologice.</description>
+    </item>
+    <item>
+      <title>Vremea în weekend</title>
+      <link>https://stirileprotv.ro/stiri/vremea/vremea-weekend.html</link>
+      <pubDate>Fri, 11 Dec 2026 20:01:45 +0000</pubDate>
+      <category>Vremea</category>
+      <description>Ploi în toată țara.</description>
+    </item>
+    <item>
+      <title>Reacția lui Ilie Bolojan după ședința coaliției</title>
+      <link>https://stirileprotv.ro/stiri/politic/sample-protv-1.html</link>
+      <pubDate>Fri, 11 Dec 2026 19:19:00 +0000</pubDate>
+      <category>Știri Politice</category>
+      <description>Președintele PNL a comentat proiectul bugetului.</description>
+      <enclosure type="image/jpeg" length="200" url="https://stirileprotv.ro/img/sample-protv.jpg" />
+    </item>
+  </channel>
+</rss>

@@ -4,9 +4,13 @@ import json
 from PIL import Image
 import responses
 
+from scrapers.cli import ALL_SOURCES, DEFAULT_DAILY_SOURCES
 from scrapers.common.api_client import IngestApiClient
 from scrapers.common.http_cache import CachedHttpClient
 from scrapers.gov_cabinet.scraper import CABINET_URL, parse_cabinet_html, run_gov_cabinet
+from scrapers.news.html_extract import extract_article_data
+from scrapers.news.models import NewsSourceConfig
+from scrapers.news.pipeline import inspect_news_source, run_news_source
 from scrapers.news.rss_base import run_rss_source
 from scrapers.news.sources import NEWS_SOURCES
 from scrapers.parliament_281.scraper import (
@@ -287,3 +291,301 @@ def test_thumbs_generator(tmp_path: Path):
     # Second pass skips existing files.
     res2 = generate_thumbnails(tmp_path)
     assert res2 == {"scanned": 1, "tiny_created": 0, "medium_created": 0, "errors": 0}
+
+
+@responses.activate
+def test_digi24_strips_related_carousel_and_editor_byline(tmp_path: Path):
+    responses.add(
+        responses.GET,
+        NEWS_SOURCES["digi24"].feed_url,
+        body=(FIXTURES / "digi24_rss.xml").read_bytes(),
+        status=200,
+    )
+    responses.add(
+        responses.GET,
+        "https://www.digi24.ro/stiri/actualitate/politica/sample-digi24-1",
+        body=(FIXTURES / "digi24_article.html").read_bytes(),
+        status=200,
+    )
+    responses.add(
+        responses.POST,
+        f"{API_URL}/v1/people/resolve",
+        json={
+            "matches": {
+                "Siegfried Mureșan": {
+                    "person_id": 4100,
+                    "display_name": "Siegfried Mureșan",
+                    "canonical_name": "siegfried muresan",
+                },
+                "Cristian Bușoi": {
+                    "person_id": 4101,
+                    "display_name": "Cristian Bușoi",
+                    "canonical_name": "cristian busoi",
+                },
+            },
+            "ambiguous": [],
+            "unmatched": [],
+        },
+        status=200,
+    )
+    responses.add(
+        responses.POST,
+        f"{API_URL}/v1/news/articles",
+        json={"inserted": 1, "existing": 0, "people_linked": 2, "qualifiers_added": 1},
+        status=200,
+    )
+
+    http = CachedHttpClient(cache_dir=tmp_path, user_agent="test", delay_seconds=0)
+    api = IngestApiClient(base_url=API_URL, token="secret", dry_run=False)
+
+    res = run_news_source(NEWS_SOURCES["digi24"], http=http, api=api, cache_dir=tmp_path)
+    assert res["feed_items"] == 1
+    assert res["html_fetched"] == 1
+    assert res["inserted"] == 1
+
+    resolve_call = [c for c in responses.calls if c.request.url.endswith("/v1/people/resolve")][0]
+    sent_names = json.loads(resolve_call.request.body)["names"]
+    assert "Siegfried Mureșan" in sent_names
+    assert "Cristian Bușoi" in sent_names
+    # Carousel politician, "Citește și" politician, and editor byline must all be stripped.
+    assert "Kelemen Hunor" not in sent_names
+    assert "Florin Cîțu" not in sent_names
+    assert "Sebastian Eduard" not in sent_names
+
+    post_call = [c for c in responses.calls if c.request.url.endswith("/v1/news/articles")][0]
+    art = json.loads(post_call.request.body)["articles"][0]
+    assert art["source"] == "digi24"
+    assert art["photo_url"] == "https://s.iw.ro/gateway/g/sample-digi24.jpg"
+    assert "Kelemen Hunor" not in art["body_text"]
+    assert "Editor" not in art["body_text"]
+    assert "Citește și" not in art["body_text"]
+
+
+@responses.activate
+def test_stirileprotv_filters_multicategory_rss_and_uses_jsonld(tmp_path: Path):
+    # Use max_items=1 to verify filtering happens BEFORE slicing max_items.
+    cfg = NewsSourceConfig(
+        **{**NEWS_SOURCES["stirileprotv"].__dict__, "max_items": 1}
+    )
+    responses.add(
+        responses.GET,
+        cfg.feed_url,
+        body=(FIXTURES / "stirileprotv_rss.xml").read_bytes(),
+        status=200,
+    )
+    responses.add(
+        responses.GET,
+        "https://stirileprotv.ro/stiri/politic/sample-protv-1.html",
+        body=(FIXTURES / "stirileprotv_article.html").read_bytes(),
+        status=200,
+    )
+    responses.add(
+        responses.POST,
+        f"{API_URL}/v1/people/resolve",
+        json={
+            "matches": {
+                "Ilie Bolojan": {
+                    "person_id": 4200,
+                    "display_name": "Ilie Bolojan",
+                    "canonical_name": "ilie bolojan",
+                },
+                "Sorin Grindeanu": {
+                    "person_id": 4201,
+                    "display_name": "Sorin Grindeanu",
+                    "canonical_name": "sorin grindeanu",
+                },
+            },
+            "ambiguous": [],
+            "unmatched": [],
+        },
+        status=200,
+    )
+    responses.add(
+        responses.POST,
+        f"{API_URL}/v1/news/articles",
+        json={"inserted": 1, "existing": 0, "people_linked": 2, "qualifiers_added": 1},
+        status=200,
+    )
+
+    http = CachedHttpClient(cache_dir=tmp_path, user_agent="test", delay_seconds=0)
+    api = IngestApiClient(base_url=API_URL, token="secret", dry_run=False)
+
+    res = run_news_source(cfg, http=http, api=api, cache_dir=tmp_path)
+    assert res["feed_items_raw"] == 3
+    assert res["feed_items_filtered"] == 1
+    assert res["jsonld_extracted"] == 1
+    assert res["inserted"] == 1
+
+    post_call = [c for c in responses.calls if c.request.url.endswith("/v1/news/articles")][0]
+    art = json.loads(post_call.request.body)["articles"][0]
+    assert art["source"] == "Știrile ProTV"
+    assert art["person_ids"] == [4200, 4201]
+    assert "Generează rezumat cu AI" not in art["body_text"]
+    assert "Palatul Victoria" in art["body_text"]
+
+
+def test_stirileprotv_html_fallback_strips_ai_summary():
+    html = (FIXTURES / "stirileprotv_article.html").read_text("utf-8")
+    cfg = NEWS_SOURCES["stirileprotv"]
+    data = extract_article_data(
+        html,
+        body_selectors=cfg.body_selectors,
+        exclude_selectors=cfg.exclude_selectors,
+        strip_tail_patterns=cfg.strip_tail_patterns,
+        use_jsonld_body=False,
+    )
+    assert not data.used_jsonld
+    assert "Generează rezumat cu AI" not in data.body_text
+    assert "DIN ARTICOL" not in data.body_text
+    assert "Urmărește Știrile PRO TV" not in data.body_text
+    assert "Ilie Bolojan" in data.body_text
+
+
+@responses.activate
+def test_libertatea_hybrid_merges_rss_and_html_listing(tmp_path: Path):
+    cfg = NewsSourceConfig(
+        **{**NEWS_SOURCES["libertatea"].__dict__, "delay_seconds": 0}
+    )
+    responses.add(
+        responses.GET,
+        cfg.feed_url,
+        body=(FIXTURES / "libertatea_rss.xml").read_bytes(),
+        status=200,
+    )
+    responses.add(
+        responses.GET,
+        cfg.listing_url,
+        body=(FIXTURES / "libertatea_politica.html").read_bytes(),
+        status=200,
+    )
+    # Only the older listing-only article should trigger an HTML fetch; the RSS item uses content:encoded.
+    responses.add(
+        responses.GET,
+        "https://www.libertatea.ro/stiri/florin-citu-reforme-fiscale-8jczgpd",
+        body=(FIXTURES / "libertatea_article.html").read_bytes(),
+        status=200,
+    )
+    responses.add(
+        responses.POST,
+        f"{API_URL}/v1/people/resolve",
+        json={
+            "matches": {
+                "Ilie Bolojan": {
+                    "person_id": 4200,
+                    "display_name": "Ilie Bolojan",
+                    "canonical_name": "ilie bolojan",
+                },
+                "Cristian Bușoi": {
+                    "person_id": 4101,
+                    "display_name": "Cristian Bușoi",
+                    "canonical_name": "cristian busoi",
+                },
+                "Florin Cîțu": {
+                    "person_id": 4300,
+                    "display_name": "Florin Cîțu",
+                    "canonical_name": "florin citu",
+                },
+            },
+            "ambiguous": [],
+            "unmatched": [],
+        },
+        status=200,
+    )
+    responses.add(
+        responses.POST,
+        f"{API_URL}/v1/news/articles",
+        json={"inserted": 2, "existing": 0, "people_linked": 3, "qualifiers_added": 2},
+        status=200,
+    )
+
+    http = CachedHttpClient(cache_dir=tmp_path, user_agent="test", delay_seconds=0)
+    api = IngestApiClient(base_url=API_URL, token="secret", dry_run=False)
+
+    res = run_news_source(cfg, http=http, api=api, cache_dir=tmp_path)
+    assert res["feed_items_raw"] == 2
+    assert res["feed_items_filtered"] == 1
+    assert res["listing_items"] == 2
+    assert res["feed_items"] == 2  # Deduplicated merge of 1 RSS + 2 listing
+    assert res["html_fetched"] == 1  # Zero HTML fetch for RSS item with full content:encoded
+    assert res["articles_matched"] == 2
+
+    post_call = [c for c in responses.calls if c.request.url.endswith("/v1/news/articles")][0]
+    sent_articles = {a["url"]: a for a in json.loads(post_call.request.body)["articles"]}
+    assert len(sent_articles) == 2
+
+    rss_art = sent_articles["https://www.libertatea.ro/stiri/ilie-bolojan-cristian-busoi-1c4p2e7"]
+    assert rss_art["source"] == "libertatea"
+    assert rss_art["photo_url"] == "https://ocdn.eu/pulscms/sample-lib-1.jpeg"
+    assert rss_art["person_ids"] == [4101, 4200]
+
+    html_art = sent_articles["https://www.libertatea.ro/stiri/florin-citu-reforme-fiscale-8jczgpd"]
+    assert html_art["photo_url"] == "https://images.libertatea.ro/sample-lib-2.jpg"
+    assert html_art["published_at"].startswith("2026-12-11T05:00:00")
+    assert html_art["person_ids"] == [4300]
+    # Reader comments in #commentsList must not leak into article text.
+    assert "Kelemen Hunor" not in html_art["body_text"]
+
+
+@responses.activate
+def test_circuit_breaker_aborts_after_consecutive_429(tmp_path: Path):
+    cfg = NewsSourceConfig(
+        cli_name="limited",
+        db_source="limited",
+        feed_url="https://example.test/rss",
+        body_selectors=("article",),
+        max_consecutive_blocks=2,
+    )
+    rss_xml = b"""<?xml version="1.0" encoding="UTF-8"?>
+    <rss version="2.0"><channel><title>T</title>
+      <item><title>A1</title><link>https://example.test/a1</link><pubDate>Fri, 11 Dec 2026 10:00:00 GMT</pubDate></item>
+      <item><title>A2</title><link>https://example.test/a2</link><pubDate>Fri, 11 Dec 2026 09:00:00 GMT</pubDate></item>
+      <item><title>A3</title><link>https://example.test/a3</link><pubDate>Fri, 11 Dec 2026 08:00:00 GMT</pubDate></item>
+    </channel></rss>"""
+    responses.add(responses.GET, cfg.feed_url, body=rss_xml, status=200)
+    responses.add(responses.GET, "https://example.test/a1", status=429)
+    responses.add(responses.GET, "https://example.test/a2", status=429)
+    # a3 must never be requested once circuit opens after 2 consecutive 429s.
+    responses.add(
+        responses.POST,
+        f"{API_URL}/v1/people/resolve",
+        json={"matches": {}, "ambiguous": [], "unmatched": []},
+        status=200,
+    )
+
+    http = CachedHttpClient(cache_dir=tmp_path, user_agent="test", delay_seconds=0)
+    api = IngestApiClient(base_url=API_URL, token="secret", dry_run=False)
+
+    res = run_news_source(cfg, http=http, api=api, cache_dir=tmp_path)
+    assert res["rate_limited"] == 2
+    assert res["fetch_errors"] == 2
+    fetched_urls = [c.request.url for c in responses.calls if c.request.method == "GET"]
+    assert "https://example.test/a3" not in fetched_urls
+
+
+@responses.activate
+def test_cli_daily_sources_and_inspect_offline(tmp_path: Path):
+    assert "digi24" in DEFAULT_DAILY_SOURCES
+    assert "stirileprotv" in DEFAULT_DAILY_SOURCES
+    assert "libertatea" not in DEFAULT_DAILY_SOURCES
+    assert "libertatea" in ALL_SOURCES
+    assert "gov_cabinet" not in DEFAULT_DAILY_SOURCES
+    assert "gov_cabinet" in ALL_SOURCES
+
+    responses.add(
+        responses.GET,
+        NEWS_SOURCES["digi24"].feed_url,
+        body=(FIXTURES / "digi24_rss.xml").read_bytes(),
+        status=200,
+    )
+    responses.add(
+        responses.GET,
+        "https://www.digi24.ro/stiri/actualitate/politica/sample-digi24-1",
+        body=(FIXTURES / "digi24_article.html").read_bytes(),
+        status=200,
+    )
+    http = CachedHttpClient(cache_dir=tmp_path, user_agent="test", delay_seconds=0)
+    summary = inspect_news_source(NEWS_SOURCES["digi24"], http=http, limit=1)
+    assert summary["source"] == "digi24"
+    assert summary["db_source"] == "digi24"
+    assert len(summary["samples"]) == 1
+    assert "Siegfried Mureșan" in summary["samples"][0]["candidate_names"]

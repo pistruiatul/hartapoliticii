@@ -1,5 +1,5 @@
 #!/bin/bash
-# Daily host runner for Harta Politicii scrapers (invoked by hartapoliticii-crawler.timer).
+# Scheduled (every 12h) host runner for Harta Politicii scrapers (invoked by hartapoliticii-crawler.timer).
 # 1. Serializes with nightly mysqldump via /run/hartapoliticii/db-job.lock.
 # 2. Starts the internal ingest-api sidecar on demand and tears it down on exit (0 MB idle RAM).
 # 3. Runs the standalone crawler container against http://ingest-api:8000.

@@ -25,7 +25,7 @@ bin/db-import db/dumps/<dump>.sql
 open http://localhost:8080
 ```
 
-`www/` is bind-mounted, so PHP edits show up on reload—except for Smarty-cached pages (`$t->caching = 1`, e.g., `home_summary.php` and `mod_news_expanded.tpl`), which require clearing the local Smarty cache (`rm -f www/cache/* www/templates_c/*`) after editing templates or DB data. There is no build step and no PHP test suite (Python tests live under `ingest_api/tests/` and `scrapers/tests/`).
+`www/` is bind-mounted, so PHP edits show up on reload—except for Smarty-cached pages (`$t->caching = 1`, e.g., `home_summary.php` and `mod_news_expanded.tpl`), which require clearing the local Smarty cache (`rm -f www/cache/* www/templates_c/*`) after editing templates or DB data. When adding or modifying scrapers, `inspect` and `--dry-run` do not write to MariaDB; to verify new sources live at `http://localhost:8080` (and `?cid=14&sid=2`), run `docker compose --profile crawler up -d --build --wait ingest-api`, run the `crawler` container without `--dry-run`, and clear the local Smarty cache. There is no build step and no PHP test suite (Python tests live under `ingest_api/tests/` and `scrapers/tests/`).
 
 ## Request flow
 

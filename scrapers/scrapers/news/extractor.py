@@ -88,6 +88,8 @@ _STOP_WORDS_ASCII = {
     "financiar",
     "libertatea",
     "digi",
+    "protv",
+    "stirileprotv",
     "agerpres",
     "reuters",
     "luni",
