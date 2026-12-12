@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Digi24 Politică</title>
+    <item>
+      <title>Siegfried Mureșan, declarații despre bugetul european</title>
+      <link>https://www.digi24.ro/stiri/actualitate/politica/sample-digi24-1</link>
+      <enclosure type="image/jpeg" length="11" url="https://s.iw.ro/gateway/g/sample-digi24.jpg" />
+      <pubDate>Fri, 11 Dec 2026 22:04:14 +0200</pubDate>
+      <description><![CDATA[Europarlamentarul Siegfried Mureșan a vorbit despre negocierile din Parlament.]]></description>
+      <content:encoded><![CDATA[Europarlamentarul Siegfried Mureșan a vorbit despre negocierile din Parlament.]]></content:encoded>
+    </item>
+  </channel>
+</rss>

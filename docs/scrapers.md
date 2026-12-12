@@ -66,7 +66,7 @@ Upstream Sources (RSS / HTML)
 - **Legacy `utf8` (`utf8mb3`) columns:** MariaDB tables use 3-byte `utf8`. `ingest_api/app/text.py` strips 4-byte astral Unicode characters (emojis) before writes so modern news headlines never fail inserts.
 - **Romanian diacritics parity:** Both legacy cedilla (`ş`/`ţ`) and modern comma-below (`ș`/`ț`) forms plus Central European characters (`á`, `é`, `ó`, `ő`, `ü`, `ű`) must normalize identically to ASCII.
 - **Exact-token person resolution for automated scraping:** Legacy PHP `people_lib.php` allowed fuzzy edit distance `<= 1` because humans manually resolved ambiguities during election imports. Automated news NER must **not** fuzzy-match surnames (e.g., `"Florin Barbu"` would falsely match `"Eugen - Florin Barzu"`). `ingest_api` requires exact canonical match or exact token subset/superset match (`distance == 0`) with at least 2 tokens, and drops ambiguous multi-person matches rather than guessing.
-- **Newspaper source codes:** `www/pages/revista_presei/by_source.php` queries fixed `news_articles.source` strings (`mediafax`, `hotnews`, `gandul`, `ziarul financiar`, `romania libera`, `adevarul`, `evz`) and `news.php` excludes `source = 'ugc'`. Keep `db_source` values aligned with those strings so per-newspaper widgets populate automatically.
+- **Newspaper source codes:** `www/pages/revista_presei/by_source.php` queries fixed `news_articles.source` strings (`mediafax`, `hotnews`, `gandul`, `ziarul financiar`, `adevarul`, `digi24`, `Știrile ProTV`, `libertatea`, `romania libera`, `evz`) and `news.php` excludes `source = 'ugc'`. Keep `db_source` values aligned with those strings so per-newspaper widgets populate automatically (sources without a `www/images/logo_news_*.jpg` asset render their text title cleanly).
 - **Cabinet title conventions:** `www/mods/gov_ro_compact.php` and `gov_ro_expanded.php` look up `title = 'Prim-ministru'`, `title LIKE 'viceprim%'`, and strip the case-sensitive prefix `'Ministrul '`. `gov_cabinet` normalizes scraped lowercase titles to match these expectations, and `CabinetRepository` keys updates by `(name, title)` so returning ministers create a new term instead of stretching an old 2009–2012 term.
 - **Party alias safety (`USR` vs `PUSR`):** In the legacy 2008 `parties` table, `id = 26` named `USR` is the ethnic minority organization *Uniunea Sârbilor din România* (`minoritati = 1`), whereas modern *Uniunea Salvați România* is `PUSR` (`id = 57`, `minoritati = 0`). `ParliamentRepository` explicitly maps `USR` → `PUSR` and matches `minoritati = 0` for political parties.
 - **Never insert unknown `what` keys into `people_history`:** `www/person.php` dynamically `include()`s `www/mods/<what>_compact.php` for every row in `people_history`. Store modern parliament metadata in `people_facts` (`281/*`) unless a corresponding PHP module exists.
@@ -84,6 +84,9 @@ Upstream Sources (RSS / HTML)
 | `gandul` | `https://www.gandul.ro/politica/feed` | RSS `content:encoded` + `<enclosure>` (HTML fallback) | Replaces defunct NewsKeeper feed; maps to `gandul`. |
 | `zf` | `https://www.zf.ro/rss/politica/` | RSS + cached HTML (`div.text-content`, `og:image`) | Maps to `db_source = "ziarul financiar"`. |
 | `adevarul` | `https://adevarul.ro/rss/politica` | RSS + cached HTML (`main`, `og:image`) | Maps to `adevarul`. |
+| `digi24` | `https://www.digi24.ro/rss/stiri/actualitate/politica` | RSS + cached HTML (`div.entry`, stripping `div.swiper-widget-article` carousel & editor byline) | Maps to `digi24`; in default scheduled `--all` run. |
+| `stirileprotv` | `https://rss.stirileprotv.ro/` | Multi-category RSS filtered to `Știri Politice` / `/stiri/politic/` + JSON-LD `NewsArticle.articleBody` (`div.article-text` fallback) | Maps to `db_source = "Știrile ProTV"`; in default scheduled `--all` run. |
+| `libertatea` | `https://www.libertatea.ro/feed` + `/politica` | Hybrid RSS (`Politică`, full `content:encoded`) + HTML listing (`div.RroStoryContent`, `article:published_time`) | Opt-in (`--source libertatea`, `enabled_in_daily=False`); Ringier's Cloudflare edge returns HTTP `429`/CAPTCHA to AWS `eu-central-1` IPs, works reliably from residential IPs. |
 | `gov_cabinet` | `https://gov.ro/ro/guvernul/cabinetul-de-ministri` | Static HTML (`div.ministriiDescriere`) | Opt-in (`--source gov_cabinet`); `gov.ro` drops TCP connections from AWS `eu-central-1` IP ranges, works from residential IPs. |
 | `thumbs` | Local `/data/images/people/` | Pillow 10+ `ImageOps.fit` (`22x30`, `100x100`) | Run on demand via `python -m scrapers thumbs`. |
 
@@ -98,6 +101,15 @@ Legacy code in `python/src/` and `java/` is kept untouched for historical refere
 - **`cdep.ro` direct scraping (`cdep_steno`, `cdep_crawler`, `cdep_comisii`):** Legacy `/pls/steno/` endpoints now return `404` and `cdep.ro` blocks non-EU traffic; replaced by `parliament_281` consuming `281.ro` open data (CC-BY 4.0).
 - **`senat_crawler` and Java `VotesImporter` (`java/`):** Hardcoded to the 2008–2012 legislature (`cdep_2008_*`, `senat_2008_*`). The PHP frontend has no vote tables or pages for 2012, 2016, 2020, or 2024 legislatures, so reviving roll-call vote scraping requires new frontend UI + schema work first.
 - **2007–2016 one-off election/NGO importers (`bec2012`, `alegeriparlamentare2016`, `romaniacurata`, `alegeri_tv`, Java 2004–2009 classes):** Frozen historical election snapshots already in MariaDB.
+
+## Modular News Pipeline (`scrapers/scrapers/news/`)
+
+News sources are defined declaratively in `scrapers/scrapers/news/sources.py` via `NewsSourceConfig` (`models.py`) and executed by a single shared pipeline (`pipeline.py`):
+
+- **Discovery (`discovery.py`):** Supports dedicated RSS feeds, multi-category RSS feeds filtered by normalized `<category>` or URL prefixes *before* slicing `max_items`, HTML section listings (`listing_url` + CSS selectors + URL regex), and hybrid RSS+HTML merging (RSS metadata & `content:encoded` win on URL overlap).
+- **Extraction (`html_extract.py`):** Supports structured JSON-LD `NewsArticle` (`articleBody`, `datePublished`, `image`) as well as CSS `body_selectors` with per-source `exclude_selectors` (for embedded related-article carousels, ads, or AI summary boxes) and `strip_tail_patterns` (for trailing bylines/prompts).
+- **Resilience (`pipeline.py` & `http_cache.py`):** Supports per-source `delay_seconds`, `min_rss_body_chars` teaser fallback, a consecutive `403`/`429` circuit breaker per source, and `enabled_in_daily` gating in `NEWS_SOURCES`.
+- **Fast local debugging:** Run `python -m scrapers inspect --source <name> --limit 3` (no DB or Ingest API required; pass `--resolve` to also test name resolution against local `ingest-api`) to preview extracted titles, timestamps, body lengths, and NER candidates.
 
 ## Guide for LLM Agents: Adding or Fixing a Scraper
 
@@ -148,7 +160,7 @@ The scraper stack runs on the **existing `eu-central-1` EC2 `t3a.small`** host a
    docker buildx build --platform linux/amd64 -t <crawler-ecr-uri>:latest --push ./scrapers
    ```
 3. **Runtime secrets:** `infra/scripts/fetch-secrets.sh` generates `/data/ingest-api-token.env` (`0600`) once on the encrypted `/data` EBS volume (same zero-cost pattern as `/data/wp-salts.env`), writes `hp_crawler` + `INGEST_API_TOKEN` to `/run/hartapoliticii/ingest-api.env`, and writes `INGEST_API_URL`, `INGEST_API_TOKEN`, plus the optional `TYPESAFE_API_KEY` (fetched from SSM Parameter Store `/hartapoliticii/typesafe-api-key`) to `/run/hartapoliticii/crawler.env`.
-4. **Daily scheduling & locking:** `hartapoliticii-crawler.timer` runs `/opt/hartapoliticii/infra/scripts/run-crawlers.sh` once daily at `05:00 UTC` (+ up to 10m jitter, well clear of the `03:15 UTC` backup timer):
+4. **12-hour scheduling & locking:** `hartapoliticii-crawler.timer` runs `/opt/hartapoliticii/infra/scripts/run-crawlers.sh` every 12 hours at `05:00` and `17:00 UTC` (+ up to 10m jitter, well clear of the `03:15 UTC` backup timer and `02:17`/`14:17 UTC` cert renewals):
    - Acquires `flock -w 1800 /run/hartapoliticii/db-job.lock` so writes never collide with MyISAM-locking `mysqldump` backups.
    - Pulls the latest `ingest-api` and `crawler` ECR images.
    - Starts `ingest-api` (`mem_limit: 128m`) on `app_internal` only, runs `crawler` (`mem_limit: 256m`) sequentially, and stops/removes `ingest-api` in an `EXIT` trap so steady-state idle RAM overhead is **0 MB**.

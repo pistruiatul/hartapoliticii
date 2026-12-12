@@ -36,7 +36,7 @@ class CachedHttpClient:
         retry = Retry(
             total=3,
             backoff_factor=0.6,
-            status_forcelist=(429, 500, 502, 503, 504),
+            status_forcelist=(500, 502, 503, 504),
             allowed_methods=("GET", "HEAD"),
             raise_on_status=False,
         )
@@ -48,14 +48,15 @@ class CachedHttpClient:
         digest = hashlib.sha256(url.encode("utf-8")).hexdigest()[:32]
         return self._cache_dir / "http" / namespace / f"{digest}.bin"
 
-    def _throttle(self, url: str) -> None:
-        if self._delay <= 0:
+    def _throttle(self, url: str, delay_seconds: float | None = None) -> None:
+        delay = self._delay if delay_seconds is None else delay_seconds
+        if delay <= 0:
             return
         host = urlparse(url).netloc
         now = time.monotonic()
         prev = self._last_host_ts.get(host)
         if prev is not None:
-            wait = self._delay - (now - prev)
+            wait = delay - (now - prev)
             if wait > 0:
                 time.sleep(wait)
         self._last_host_ts[host] = time.monotonic()
@@ -67,6 +68,7 @@ class CachedHttpClient:
         use_cache: bool = True,
         allow_404: bool = False,
         max_age_seconds: int | None = None,
+        delay_seconds: float | None = None,
     ) -> tuple[bytes | None, bool]:
         """Fetch raw bytes from cache or network. Returns (content_or_None_on_404, from_cache)."""
         cache_file = self._cache_path(namespace, url)
@@ -81,7 +83,7 @@ class CachedHttpClient:
             if is_fresh:
                 return cache_file.read_bytes(), True
 
-        self._throttle(url)
+        self._throttle(url, delay_seconds=delay_seconds)
         resp = self._session.get(url, timeout=self._timeout)
         if resp.status_code == 404 and allow_404:
             return None, False
@@ -104,6 +106,7 @@ class CachedHttpClient:
         use_cache: bool = True,
         allow_404: bool = False,
         max_age_seconds: int | None = None,
+        delay_seconds: float | None = None,
     ) -> tuple[str | None, bool]:
         raw, from_cache = self.get_bytes(
             url,
@@ -111,6 +114,7 @@ class CachedHttpClient:
             use_cache=use_cache,
             allow_404=allow_404,
             max_age_seconds=max_age_seconds,
+            delay_seconds=delay_seconds,
         )
         if raw is None:
             return None, from_cache

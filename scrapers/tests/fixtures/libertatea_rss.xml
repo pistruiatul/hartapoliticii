@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Libertatea</title>
+    <item>
+      <title>Rețeta zilei de weekend</title>
+      <link>https://www.libertatea.ro/lifestyle/reteta-zilei-abc123</link>
+      <pubDate>Sat, 12 Dec 2026 00:01:21 GMT</pubDate>
+      <category>Lifestyle</category>
+      <description>O rețetă rapidă.</description>
+      <content:encoded><![CDATA[<p>Ingrediente pentru desert.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Ilie Bolojan comentează numirea lui Cristian Bușoi</title>
+      <link>https://www.libertatea.ro/stiri/ilie-bolojan-cristian-busoi-1c4p2e7</link>
+      <pubDate>Fri, 11 Dec 2026 22:16:56 GMT</pubDate>
+      <category>Politică</category>
+      <description>Președintele PNL a făcut declarații la Alba Iulia.</description>
+      <content:encoded><![CDATA[<p>Președintele PNL Ilie Bolojan, lider al liberalilor, a declarat vineri la Alba Iulia că Cristian Bușoi nu a consultat conducerea partidului înainte să accepte portofoliul Energiei. Acesta a adăugat că decizia este una personală și că formațiunea își va stabili strategia în ședința Biroului Politic Național. În intervenția sa, liderul liberal a subliniat nevoia de transparență în negocierile guvernamentale și a precizat că parlamentarii partidului vor urmări cu atenție reformele economice și energetice din perioada următoare, precum și impactul măsurilor asupra bugetului de stat și investițiilor din PNRR, în contextul discuțiilor cu Comisia Europeană privind jaloanele rămase de îndeplinit.</p>]]></content:encoded>
+      <enclosure url="https://ocdn.eu/pulscms/sample-lib-1.jpeg" length="42602" type="image/jpeg" />
+    </item>
+  </channel>
+</rss>
