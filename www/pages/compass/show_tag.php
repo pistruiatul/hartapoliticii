@@ -62,8 +62,9 @@ if (!$_GET['iframe']) include('header.php');
 $t = new Smarty();
 $t->caching = 2;
 $t->cache_lifetime = 86400;
+$cacheId = $room . '_' . $tagid;
 
-if (!$t->is_cached('compass_show_tag.tpl', $tagid)) {
+if (!$t->is_cached('compass_show_tag.tpl', $cacheId)) {
 
   $t->assign('tag', getTagNameForId($tagid));
   $t->assign('description', getTagDescriptionForId($tagid));
@@ -109,6 +110,6 @@ if (!$t->is_cached('compass_show_tag.tpl', $tagid)) {
 
   $t->assign('user_login', getUserLogin($authorUid));
 }
-$t->display('compass_show_tag.tpl', $tagid);
+$t->display('compass_show_tag.tpl', $cacheId);
 
 ?>

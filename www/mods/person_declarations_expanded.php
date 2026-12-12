@@ -95,15 +95,18 @@ function getHighlights($declarations, $include=0, $exclude=0) {
 $title = "Declarații";
 
 $pageSize = 10;
-$start = (int)$_GET['start'];
-$text_mode = $_GET['text_mode'] ? $_GET['text_mode'] : 'snippets';
-$decl_type = $_GET['decl_type'] ? $_GET['decl_type'] : 'all';
+$start = isset($_GET['start']) ? (int)$_GET['start'] : 0;
+if ($start < 0) {
+  $start = 0;
+}
+$text_mode = (isset($_GET['text_mode']) && $_GET['text_mode'] == 'full_text') ? 'full_text' : 'snippets';
+$decl_type = isset($_GET['decl_type']) && $_GET['decl_type'] ? $_GET['decl_type'] : 'all';
 
 // If this is set, it will only show this declaration. It's a navigational
 // link.
-$decl_id = (int)$_GET['decl_id'];
+$decl_id = isset($_GET['decl_id']) ? (int)$_GET['decl_id'] : 0;
 
-$dq = mysql_real_escape_string($_GET['dq'] ? $_GET['dq'] : '');
+$dq = mysql_real_escape_string(isset($_GET['dq']) && $_GET['dq'] ? $_GET['dq'] : '');
 
 define('FULL_TEXT', true);
 
@@ -116,13 +119,14 @@ define('FULL_TEXT', true);
 
 $t = new Smarty();
 
-if ($dq == "" && $decl_type == "all" && $decl_id == 0) {
-  // Only enable caching when we're showing all declarations, and not a
-  // specific one.
+if ($uid == 0 && $dq == "" && $decl_type == "all" && $decl_id == 0 &&
+    $text_mode == "snippets" && ($start % $pageSize) == 0 && $start <= 500) {
+  // Only enable caching for anonymous users viewing page-aligned listings
+  // of all declarations (not searches or single-declaration links).
   $t->caching = 2;
   $t->cache_lifetime = 86400;
 
-  $cache_key = "{$start}-{$pageSize}";
+  $cache_key = ((int)$person->id) . "_{$start}_{$pageSize}";
 } else {
   $cache_key = NULL;
 }
@@ -130,8 +134,13 @@ if ($dq == "" && $decl_type == "all" && $decl_id == 0) {
 // If cache_key is null it means we don't want to cache this page at all
 // and we'll go fetch whatever we need to fetch.
 if (!$t->is_cached('mod_person_declarations_expanded.tpl', $cache_key)) {
-  $declarations = $person->searchDeclarations($dq, $start, $pageSize, FULL_TEXT,
+  // Fetch one extra item to detect whether a next page exists.
+  $declarations = $person->searchDeclarations($dq, $start, $pageSize + 1, FULL_TEXT,
                                               $decl_type, $decl_id);
+  $hasNext = sizeof($declarations) > $pageSize;
+  if ($hasNext) {
+    array_pop($declarations);
+  }
 
   $t->assign('id', $person->id);
   $t->assign('name', $person->name);
@@ -141,7 +150,7 @@ if (!$t->is_cached('mod_person_declarations_expanded.tpl', $cache_key)) {
 
   $t->assign('start', $start);
 
-  $t->assign('last_page', sizeof($declarations) < $pageSize);
+  $t->assign('last_page', !$hasNext);
   $t->assign('first_page', $start == 0);
 
   $t->assign('text_mode', $text_mode);
@@ -157,7 +166,7 @@ if (!$t->is_cached('mod_person_declarations_expanded.tpl', $cache_key)) {
     'decl_type' => $decl_type
   );
 
-  $prevStart = $start - $pageSize;
+  $prevStart = max(0, $start - $pageSize);
   $t->assign('prev_page_link', constructUrl('/', $currentParams,
                                             array('start' => $prevStart)));
 
